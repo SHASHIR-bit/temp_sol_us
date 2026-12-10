@@ -255,6 +255,7 @@ function getInitialData() {
         sendReportsViaEmail: true,
         timesheetEmailFrom: 'timesheets@solvency.us',
         timesheetEmailTo: 'timesheets@solvency.us',
+        timesheetEmailCc: '',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       }

@@ -6,6 +6,7 @@ async function getPlatformSettings() {
   const defaultSaveDb = process.env.SAVE_TIMESHEET_FILES_TO_SUPABASE !== 'false';
   const defaultFrom = process.env.TIMESHEET_EMAIL_FROM || 'timesheets@solvency.us';
   const defaultTo = process.env.TIMESHEET_EMAIL_TO || 'timesheets@solvency.us';
+  const defaultCc = process.env.TIMESHEET_EMAIL_CC || '';
 
   let doc = await PlatformSettings.findById(DEFAULT_SETTINGS_ID);
   if (!doc) {
@@ -14,7 +15,8 @@ async function getPlatformSettings() {
       saveReportsToDatabase: defaultSaveDb,
       sendReportsViaEmail: true,
       timesheetEmailFrom: defaultFrom,
-      timesheetEmailTo: defaultTo
+      timesheetEmailTo: defaultTo,
+      timesheetEmailCc: defaultCc
     });
   }
 

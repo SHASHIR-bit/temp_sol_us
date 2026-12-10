@@ -176,6 +176,7 @@ const TABLE_CONFIG = {
       sendReportsViaEmail: 'send_reports_via_email',
       timesheetEmailFrom: 'timesheet_email_from',
       timesheetEmailTo: 'timesheet_email_to',
+      timesheetEmailCc: 'timesheet_email_cc',
       createdAt: 'created_at',
       updatedAt: 'updated_at'
     },

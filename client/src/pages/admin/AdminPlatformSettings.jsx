@@ -47,7 +47,8 @@ export default function AdminPlatformSettings() {
     saveReportsToDatabase: true,
     sendReportsViaEmail: true,
     timesheetEmailFrom: 'timesheets@solvency.us',
-    timesheetEmailTo: 'timesheets@solvency.us'
+    timesheetEmailTo: 'timesheets@solvency.us',
+    timesheetEmailCc: ''
   });
 
   useEffect(() => {
@@ -61,7 +62,8 @@ export default function AdminPlatformSettings() {
         saveReportsToDatabase: Boolean(res.data.saveReportsToDatabase),
         sendReportsViaEmail: Boolean(res.data.sendReportsViaEmail),
         timesheetEmailFrom: res.data.timesheetEmailFrom || 'timesheets@solvency.us',
-        timesheetEmailTo: res.data.timesheetEmailTo || 'timesheets@solvency.us'
+        timesheetEmailTo: res.data.timesheetEmailTo || 'timesheets@solvency.us',
+        timesheetEmailCc: res.data.timesheetEmailCc || ''
       });
       setEmailProviderConfigured(Boolean(res.data.emailProviderConfigured));
     } catch (err) {
@@ -256,14 +258,26 @@ export default function AdminPlatformSettings() {
               />
             </div>
             <div className="input-group">
-              <label>Recipient Email (To)</label>
+              <label>Recipient Emails (To — comma-separated)</label>
               <input
-                type="email"
+                type="text"
                 value={form.timesheetEmailTo}
                 onChange={(e) => setForm((p) => ({ ...p, timesheetEmailTo: e.target.value }))}
-                placeholder="timesheets@solvency.us"
+                placeholder="timesheets@solvency.us, hr@solvency.us"
                 required
               />
+            </div>
+            <div className="input-group" style={{ gridColumn: '1 / -1' }}>
+              <label>CC Emails (Optional — comma-separated)</label>
+              <input
+                type="text"
+                value={form.timesheetEmailCc}
+                onChange={(e) => setForm((p) => ({ ...p, timesheetEmailCc: e.target.value }))}
+                placeholder="manager@solvency.us, payroll@solvency.us"
+              />
+              <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
+                Separate multiple email addresses with commas. Subject automatically uses &quot;Employee Name — Timestamp&quot;.
+              </p>
             </div>
           </div>
           <button type="submit" className="btn btn-primary" disabled={saving}>

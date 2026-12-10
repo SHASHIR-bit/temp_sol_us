@@ -250,7 +250,8 @@ exports.uploadFile = async (req, res) => {
         file: req.file,
         calendarDate: date,
         fromEmail: settings.timesheetEmailFrom,
-        toEmail: settings.timesheetEmailTo
+        toEmail: settings.timesheetEmailTo,
+        ccEmail: settings.timesheetEmailCc
       });
     }
 

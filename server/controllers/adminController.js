@@ -135,6 +135,7 @@ exports.getPlatformSettings = async (req, res) => {
       sendReportsViaEmail: Boolean(settings.sendReportsViaEmail),
       timesheetEmailFrom: settings.timesheetEmailFrom || 'timesheets@solvency.us',
       timesheetEmailTo: settings.timesheetEmailTo || 'timesheets@solvency.us',
+      timesheetEmailCc: settings.timesheetEmailCc || '',
       emailProviderConfigured: isEmailProviderConfigured()
     });
   } catch (error) {
@@ -149,7 +150,8 @@ exports.updatePlatformSettings = async (req, res) => {
       saveReportsToDatabase,
       sendReportsViaEmail,
       timesheetEmailFrom,
-      timesheetEmailTo
+      timesheetEmailTo,
+      timesheetEmailCc
     } = req.body;
 
     const settings = await getPlatformSettings();
@@ -177,6 +179,9 @@ exports.updatePlatformSettings = async (req, res) => {
     if (timesheetEmailTo !== undefined && String(timesheetEmailTo).trim()) {
       settings.timesheetEmailTo = String(timesheetEmailTo).trim();
     }
+    if (timesheetEmailCc !== undefined) {
+      settings.timesheetEmailCc = String(timesheetEmailCc).trim();
+    }
 
     await settings.save();
 
@@ -185,6 +190,7 @@ exports.updatePlatformSettings = async (req, res) => {
       sendReportsViaEmail: Boolean(settings.sendReportsViaEmail),
       timesheetEmailFrom: settings.timesheetEmailFrom,
       timesheetEmailTo: settings.timesheetEmailTo,
+      timesheetEmailCc: settings.timesheetEmailCc || '',
       emailProviderConfigured: isEmailProviderConfigured(),
       message: 'Platform settings updated successfully'
     });

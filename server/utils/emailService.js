@@ -24,6 +24,17 @@ function parseAddress(raw, defaultName = 'Solvency Timesheets') {
   return { name: defaultName, email: str };
 }
 
+function splitEmailList(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw.map((e) => String(e).trim()).filter(Boolean);
+  }
+  return String(raw)
+    .split(/[,\n;]+/)
+    .map((e) => e.trim())
+    .filter(Boolean);
+}
+
 function isSmtpConfigured() {
   const user = process.env.EMAIL_USER;
   const pass = process.env.EMAIL_PASS;
@@ -35,21 +46,112 @@ function isSmtpConfigured() {
   );
 }
 
+function isEmailProviderConfigured() {
+  return Boolean(process.env.RESEND_API_KEY || process.env.BREVO_API_KEY || isSmtpConfigured());
+}
+
+// Standard, fixed HTML & plain-text email template (only dynamic field values change)
+const STANDARD_HTML_TEMPLATE = `
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background:#f8fafc; padding:24px; color:#111827;">
+  <div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #e5e7eb; border-radius:8px; overflow:hidden;">
+    <div style="background:#003366; color:#ffffff; padding:18px 24px; border-bottom:3px solid #F7931E;">
+      <div style="font-size:16px; font-weight:700; letter-spacing:0.2px;">Solvency Inc.</div>
+      <div style="font-size:13px; color:#cbd5e1; margin-top:2px;">Timesheet Report Notification</div>
+    </div>
+
+    <div style="padding:24px;">
+      <table style="width:100%; border-collapse:collapse; font-size:14px;">
+        <tr>
+          <td style="padding:10px 12px; background:#f9fafb; border:1px solid #e5e7eb; font-weight:600; width:36%; color:#374151;">Employee Name</td>
+          <td style="padding:10px 12px; border:1px solid #e5e7eb; color:#111827;">{{NAME}}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 12px; background:#f9fafb; border:1px solid #e5e7eb; font-weight:600; color:#374151;">Employee ID</td>
+          <td style="padding:10px 12px; border:1px solid #e5e7eb; color:#111827;">{{EMPLOYEE_ID}}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 12px; background:#f9fafb; border:1px solid #e5e7eb; font-weight:600; color:#374151;">Employee Email</td>
+          <td style="padding:10px 12px; border:1px solid #e5e7eb; color:#111827;">{{EMPLOYEE_EMAIL}}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 12px; background:#f9fafb; border:1px solid #e5e7eb; font-weight:600; color:#374151;">Designation</td>
+          <td style="padding:10px 12px; border:1px solid #e5e7eb; color:#111827;">{{DESIGNATION}}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 12px; background:#f9fafb; border:1px solid #e5e7eb; font-weight:600; color:#374151;">Phone</td>
+          <td style="padding:10px 12px; border:1px solid #e5e7eb; color:#111827;">{{PHONE}}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 12px; background:#f9fafb; border:1px solid #e5e7eb; font-weight:600; color:#374151;">Timesheet Date</td>
+          <td style="padding:10px 12px; border:1px solid #e5e7eb; color:#111827;">{{TIMESHEET_DATE}}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 12px; background:#f9fafb; border:1px solid #e5e7eb; font-weight:600; color:#374151;">Logged Hours</td>
+          <td style="padding:10px 12px; border:1px solid #e5e7eb; color:#111827;">{{LOGGED_HOURS}}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 12px; background:#f9fafb; border:1px solid #e5e7eb; font-weight:600; color:#374151;">Attached File</td>
+          <td style="padding:10px 12px; border:1px solid #e5e7eb; color:#111827;">{{FILE_NAME}}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 12px; background:#f9fafb; border:1px solid #e5e7eb; font-weight:600; color:#374151;">Timestamp</td>
+          <td style="padding:10px 12px; border:1px solid #e5e7eb; color:#111827;">{{TIMESTAMP}}</td>
+        </tr>
+      </table>
+
+      <p style="margin:18px 0 0; font-size:12px; color:#6b7280;">
+        The submitted report file is attached directly to this email.
+      </p>
+    </div>
+  </div>
+</div>`.trim();
+
+function renderStandardTemplate(fields) {
+  let html = STANDARD_HTML_TEMPLATE;
+  for (const [key, value] of Object.entries(fields)) {
+    html = html.replace(new RegExp(`{{${key}}}`, 'g'), escapeHtml(value));
+  }
+
+  const text = [
+    'SOLVENCY INC. — TIMESHEET REPORT NOTIFICATION',
+    '---------------------------------------------',
+    `Employee Name:  ${fields.NAME}`,
+    `Employee ID:    ${fields.EMPLOYEE_ID}`,
+    `Employee Email: ${fields.EMPLOYEE_EMAIL}`,
+    `Designation:    ${fields.DESIGNATION}`,
+    `Phone:          ${fields.PHONE}`,
+    `Timesheet Date: ${fields.TIMESHEET_DATE}`,
+    `Logged Hours:   ${fields.LOGGED_HOURS}`,
+    `Attached File:  ${fields.FILE_NAME}`,
+    `Timestamp:      ${fields.TIMESTAMP}`,
+    '',
+    'The submitted report file is attached directly to this email.'
+  ].join('\n');
+
+  return { html, text };
+}
+
 /**
  * Send email using Resend HTTPS API (Port 443 - works on Render Free Tier),
  * Brevo HTTPS API (Port 443 - works on Render Free Tier),
  * or Nodemailer SMTP (works locally / paid servers).
  */
-async function sendEmail({ from, to, replyTo, subject, html, text, attachments = [] }) {
+async function sendEmail({ from, to, cc, replyTo, subject, html, text, attachments = [] }) {
   const fromAddr = from || process.env.TIMESHEET_EMAIL_FROM || 'timesheets@solvency.us';
-  const toAddr = to || process.env.TIMESHEET_EMAIL_TO || 'timesheets@solvency.us';
+  const toList = splitEmailList(to || process.env.TIMESHEET_EMAIL_TO || 'timesheets@solvency.us');
+  const ccList = splitEmailList(cc !== undefined ? cc : process.env.TIMESHEET_EMAIL_CC);
+
+  if (toList.length === 0) {
+    throw new Error('At least one recipient (To) email address is required');
+  }
 
   // 1. Resend HTTPS API (Port 443)
   if (process.env.RESEND_API_KEY) {
     const senderFormatted = fromAddr.includes('<') ? fromAddr : `Solvency Timesheets <${fromAddr}>`;
     const payload = {
       from: senderFormatted,
-      to: Array.isArray(toAddr) ? toAddr : [toAddr],
+      to: toList,
+      ...(ccList.length > 0 && { cc: ccList }),
       subject,
       html,
       text,
@@ -80,10 +182,10 @@ async function sendEmail({ from, to, replyTo, subject, html, text, attachments =
   // 2. Brevo HTTPS API (Port 443)
   if (process.env.BREVO_API_KEY) {
     const sender = parseAddress(fromAddr);
-    const recipient = parseAddress(toAddr, 'Solvency Admin');
     const payload = {
       sender,
-      to: [recipient],
+      to: toList.map((email) => parseAddress(email, 'Solvency Admin')),
+      ...(ccList.length > 0 && { cc: ccList.map((email) => parseAddress(email, 'Solvency Team')) }),
       subject,
       htmlContent: html,
       textContent: text,
@@ -127,7 +229,8 @@ async function sendEmail({ from, to, replyTo, subject, html, text, attachments =
 
     const info = await transporter.sendMail({
       from: fromAddr.includes('<') ? fromAddr : `"Solvency Timesheets" <${fromAddr}>`,
-      to: toAddr,
+      to: toList,
+      ...(ccList.length > 0 && { cc: ccList }),
       ...(replyTo && { replyTo }),
       subject,
       text,
@@ -149,13 +252,18 @@ async function sendEmail({ from, to, replyTo, subject, html, text, attachments =
   };
 }
 
-function isEmailProviderConfigured() {
-  return Boolean(process.env.RESEND_API_KEY || process.env.BREVO_API_KEY || isSmtpConfigured());
-}
-
-async function sendTimesheetReportEmail({ employee, entry, file, calendarDate, fromEmail: overrideFrom, toEmail: overrideTo }) {
+async function sendTimesheetReportEmail({
+  employee,
+  entry,
+  file,
+  calendarDate,
+  fromEmail: overrideFrom,
+  toEmail: overrideTo,
+  ccEmail: overrideCc
+}) {
   const fromEmail = overrideFrom || process.env.TIMESHEET_EMAIL_FROM || 'timesheets@solvency.us';
   const toEmail = overrideTo || process.env.TIMESHEET_EMAIL_TO || 'timesheets@solvency.us';
+  const ccEmail = overrideCc !== undefined ? overrideCc : (process.env.TIMESHEET_EMAIL_CC || '');
 
   const fullName = [employee?.firstName, employee?.lastName].filter(Boolean).join(' ').trim() || employee?.employeeId || 'Employee';
   const employeeId = employee?.employeeId || entry?.employeeId || 'N/A';
@@ -168,91 +276,25 @@ async function sendTimesheetReportEmail({ employee, entry, file, calendarDate, f
   const fileSize = formatFileSize(file?.size || file?.buffer?.length || 0);
 
   const now = new Date();
-  const submittedUtc = now.toISOString();
+  const timestampSubject = `${now.toISOString().replace('T', ' ').slice(0, 19)} UTC`;
   const submittedIst = now.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST';
   const submittedEst = now.toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' }) + ' ET';
+  const timestampDisplay = `${timestampSubject} (${submittedEst} / ${submittedIst})`;
 
-  const subject = `Timesheet Report Submitted — ${fullName} (${employeeId}) — ${dateLabel}`;
+  // Fixed subject format: NAME and TIME_STAMP
+  const subject = `${fullName} — ${timestampSubject}`;
 
-  const html = `
-  <div style="font-family: Arial, Helvetica, sans-serif; background:#f4f6f9; padding:24px; color:#1f2937;">
-    <div style="max-width:620px; margin:0 auto; background:#ffffff; border-radius:10px; overflow:hidden; border:1px solid #e5e7eb;">
-      <div style="background:#003366; color:#ffffff; padding:20px 24px; border-bottom:4px solid #F7931E;">
-        <h2 style="margin:0; font-size:20px;">Solvency Inc. — Timesheet Report Submission</h2>
-        <p style="margin:6px 0 0; font-size:13px; color:#dbeafe;">Automated notification from Employee Portal</p>
-      </div>
-
-      <div style="padding:24px;">
-        <p style="margin:0 0 16px; font-size:14px;">
-          An employee has uploaded a timesheet report attachment. Full submission details and timestamps are below:
-        </p>
-
-        <table style="width:100%; border-collapse:collapse; font-size:14px; margin-bottom:20px;">
-          <tr>
-            <td style="padding:9px 12px; background:#f8fafc; border:1px solid #e5e7eb; font-weight:bold; width:38%;">Employee Name</td>
-            <td style="padding:9px 12px; border:1px solid #e5e7eb;">${escapeHtml(fullName)}</td>
-          </tr>
-          <tr>
-            <td style="padding:9px 12px; background:#f8fafc; border:1px solid #e5e7eb; font-weight:bold;">Employee ID</td>
-            <td style="padding:9px 12px; border:1px solid #e5e7eb;">${escapeHtml(employeeId)}</td>
-          </tr>
-          <tr>
-            <td style="padding:9px 12px; background:#f8fafc; border:1px solid #e5e7eb; font-weight:bold;">Employee Email</td>
-            <td style="padding:9px 12px; border:1px solid #e5e7eb;">${escapeHtml(employeeEmail)}</td>
-          </tr>
-          <tr>
-            <td style="padding:9px 12px; background:#f8fafc; border:1px solid #e5e7eb; font-weight:bold;">Designation</td>
-            <td style="padding:9px 12px; border:1px solid #e5e7eb;">${escapeHtml(designation)}</td>
-          </tr>
-          <tr>
-            <td style="padding:9px 12px; background:#f8fafc; border:1px solid #e5e7eb; font-weight:bold;">Phone</td>
-            <td style="padding:9px 12px; border:1px solid #e5e7eb;">${escapeHtml(phone)}</td>
-          </tr>
-          <tr>
-            <td style="padding:9px 12px; background:#f8fafc; border:1px solid #e5e7eb; font-weight:bold;">Timesheet Date</td>
-            <td style="padding:9px 12px; border:1px solid #e5e7eb;"><strong>${escapeHtml(dateLabel)}</strong></td>
-          </tr>
-          <tr>
-            <td style="padding:9px 12px; background:#f8fafc; border:1px solid #e5e7eb; font-weight:bold;">Logged Hours</td>
-            <td style="padding:9px 12px; border:1px solid #e5e7eb;">${escapeHtml(workingHours)} hrs</td>
-          </tr>
-          <tr>
-            <td style="padding:9px 12px; background:#f8fafc; border:1px solid #e5e7eb; font-weight:bold;">Attached File</td>
-            <td style="padding:9px 12px; border:1px solid #e5e7eb;">${escapeHtml(fileName)} (${escapeHtml(fileSize)})</td>
-          </tr>
-          <tr>
-            <td style="padding:9px 12px; background:#f8fafc; border:1px solid #e5e7eb; font-weight:bold;">Submitted Timestamp</td>
-            <td style="padding:9px 12px; border:1px solid #e5e7eb;">
-              ${escapeHtml(submittedEst)}<br/>
-              ${escapeHtml(submittedIst)}<br/>
-              <span style="color:#6b7280; font-size:12px;">UTC: ${escapeHtml(submittedUtc)}</span>
-            </td>
-          </tr>
-        </table>
-
-        <p style="margin:16px 0 0; font-size:12px; color:#6b7280;">
-          The submitted report file is attached directly to this email.
-        </p>
-      </div>
-    </div>
-  </div>`;
-
-  const text = [
-    'SOLVENCY INC. — TIMESHEET REPORT SUBMISSION',
-    '------------------------------------------',
-    `Employee Name:       ${fullName}`,
-    `Employee ID:         ${employeeId}`,
-    `Employee Email:      ${employeeEmail}`,
-    `Designation:         ${designation}`,
-    `Phone:               ${phone}`,
-    `Timesheet Date:      ${dateLabel}`,
-    `Logged Hours:        ${workingHours} hrs`,
-    `Attached File:       ${fileName} (${fileSize})`,
-    `Submitted (ET):      ${submittedEst}`,
-    `Submitted (IST):     ${submittedIst}`,
-    `Submitted (UTC):     ${submittedUtc}`,
-    entry?.fileUrl ? `Download Link (1h):  ${entry.fileUrl}` : ''
-  ].filter(Boolean).join('\n');
+  const { html, text } = renderStandardTemplate({
+    NAME: fullName,
+    EMPLOYEE_ID: employeeId,
+    EMPLOYEE_EMAIL: employeeEmail,
+    DESIGNATION: designation,
+    PHONE: phone,
+    TIMESHEET_DATE: dateLabel,
+    LOGGED_HOURS: `${workingHours} hrs`,
+    FILE_NAME: `${fileName} (${fileSize})`,
+    TIMESTAMP: timestampDisplay
+  });
 
   // Attach binary buffer when <= 20MB (standard transactional API limit)
   const attachments = [];
@@ -268,6 +310,7 @@ async function sendTimesheetReportEmail({ employee, entry, file, calendarDate, f
     return await sendEmail({
       from: fromEmail,
       to: toEmail,
+      cc: ccEmail,
       replyTo: employeeEmail !== 'N/A' ? employeeEmail : undefined,
       subject,
       html,
@@ -283,5 +326,6 @@ async function sendTimesheetReportEmail({ employee, entry, file, calendarDate, f
 module.exports = {
   sendEmail,
   sendTimesheetReportEmail,
-  isEmailProviderConfigured
+  isEmailProviderConfigured,
+  splitEmailList
 };
