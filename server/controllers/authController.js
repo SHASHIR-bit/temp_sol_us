@@ -2,6 +2,7 @@ const Admin = require('../models/Admin');
 const Employee = require('../models/Employee');
 const { generateToken } = require('../middleware/auth');
 const crypto = require('crypto');
+const nodemailer = require('nodemailer');
 
 // Login (Admin or Employee)
 exports.login = async (req, res) => {
@@ -94,12 +95,32 @@ exports.login = async (req, res) => {
 exports.forgotPassword = async (req, res) => {
   try {
     const { email, role } = req.body;
+    const cleanEmail = String(email || '').trim().toLowerCase();
 
-    let user;
-    if (role === 'admin') {
-      user = await Admin.findOne({ email: email.toLowerCase() });
-    } else {
-      user = await Employee.findOne({ email: email.toLowerCase() });
+    if (!cleanEmail) {
+      return res.status(400).json({ message: 'Please provide your email address' });
+    }
+
+    let actualRole = role === 'admin' ? 'admin' : 'employee';
+    let user = actualRole === 'admin'
+      ? await Admin.findOne({ email: cleanEmail })
+      : await Employee.findOne({ email: cleanEmail });
+
+    // Auto-detect across roles if user left dropdown on default
+    if (!user) {
+      if (actualRole === 'employee') {
+        const adminCandidate = await Admin.findOne({ email: cleanEmail });
+        if (adminCandidate) {
+          user = adminCandidate;
+          actualRole = 'admin';
+        }
+      } else {
+        const empCandidate = await Employee.findOne({ email: cleanEmail });
+        if (empCandidate) {
+          user = empCandidate;
+          actualRole = 'employee';
+        }
+      }
     }
 
     if (!user) {
@@ -114,14 +135,50 @@ exports.forgotPassword = async (req, res) => {
     user.resetPasswordExpire = Date.now() + 30 * 60 * 1000; // 30 minutes
     await user.save();
 
-    // In production, send email. For now, return token in response
-    const resetUrl = `${process.env.CLIENT_URL}/reset-password/${resetToken}?role=${role}`;
+    const resetPath = `/reset-password/${resetToken}?role=${actualRole}`;
+    const reqOrigin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
+    const basePortalOrigin = process.env.CLIENT_URL
+      ? process.env.CLIENT_URL.split(',')[0].trim().replace(/\/$/, '')
+      : (process.env.NODE_ENV === 'production' || req.get('referer')?.includes('/portal')
+        ? `${reqOrigin}/portal`
+        : reqOrigin);
+    const resetUrl = `${basePortalOrigin}${resetPath}`;
 
-    // TODO: Implement email sending with nodemailer
-    // For development, we return the reset URL
+    const hasSmtp =
+      process.env.EMAIL_USER &&
+      process.env.EMAIL_PASS &&
+      !process.env.EMAIL_USER.includes('your_email') &&
+      !process.env.EMAIL_PASS.includes('your_app_password');
+
+    if (hasSmtp) {
+      const transporter = nodemailer.createTransport({
+        host: process.env.EMAIL_HOST || 'smtp.gmail.com',
+        port: Number(process.env.EMAIL_PORT) || 587,
+        secure: false,
+        auth: {
+          user: process.env.EMAIL_USER,
+          pass: process.env.EMAIL_PASS
+        }
+      });
+
+      await transporter.sendMail({
+        from: `"Solvency Portal" <${process.env.EMAIL_USER}>`,
+        to: user.email,
+        subject: 'Reset Your Solvency Portal Password',
+        html: `<p>Click the link below to set your new password (valid for 30 minutes):</p><p><a href="${resetUrl}">${resetUrl}</a></p>`
+      });
+
+      return res.json({
+        message: 'Password reset link has been sent to your email.',
+        emailSent: true
+      });
+    }
+
     res.json({
-      message: 'Password reset link has been generated',
-      resetUrl // Remove this in production
+      message: 'Password reset link generated! Use the button below to create your new password.',
+      resetPath,
+      resetUrl,
+      emailSent: false
     });
   } catch (error) {
     console.error('Forgot password error:', error);
@@ -134,6 +191,10 @@ exports.resetPassword = async (req, res) => {
   try {
     const { token } = req.params;
     const { password, role } = req.body;
+
+    if (!password || String(password).length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' });
+    }
 
     const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
 

@@ -2,7 +2,16 @@ import { useState, useEffect } from 'react';
 import { employeeAPI } from '../../services/api';
 import { toast } from 'react-toastify';
 import Modal from '../../components/common/Modal';
-import { HiOutlineSearch, HiOutlinePlus, HiOutlineEye, HiOutlinePencil, HiOutlineTrash } from 'react-icons/hi';
+import { HiOutlineSearch, HiOutlinePlus, HiOutlineEye, HiOutlinePencil, HiOutlineTrash, HiOutlineRefresh } from 'react-icons/hi';
+
+const generateTempPassword = () => {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  let pwd = 'Sol#';
+  for (let i = 0; i < 6; i++) {
+    pwd += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return pwd;
+};
 
 export default function AdminEmployees() {
   const [employees, setEmployees] = useState([]);
@@ -13,8 +22,8 @@ export default function AdminEmployees() {
   const [editModal, setEditModal] = useState(null);
   const [deleteModal, setDeleteModal] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState('');
-  const [addForm, setAddForm] = useState({ employeeId: '', email: '' });
-  const [editForm, setEditForm] = useState({ employeeId: '', email: '' });
+  const [addForm, setAddForm] = useState({ employeeId: '', email: '', password: '' });
+  const [editForm, setEditForm] = useState({ employeeId: '', email: '', password: '' });
 
   const loadEmployees = async () => {
     try {
@@ -27,17 +36,28 @@ export default function AdminEmployees() {
   useEffect(() => { loadEmployees(); }, [search]);
 
   const handleAdd = async () => {
-    if (!addForm.employeeId || !addForm.email) { toast.error('Fill all fields'); return; }
+    if (!addForm.employeeId || !addForm.email || !addForm.password) {
+      toast.error('Fill Employee ID, Email, and Temporary Password');
+      return;
+    }
+    if (addForm.password.trim().length < 6) {
+      toast.error('Temporary password must be at least 6 characters');
+      return;
+    }
     try {
       await employeeAPI.create(addForm);
-      toast.success('Employee added!');
+      toast.success('Employee login created! Share the temporary password with the employee.');
       setAddModal(false);
-      setAddForm({ employeeId: '', email: '' });
+      setAddForm({ employeeId: '', email: '', password: '' });
       loadEmployees();
     } catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
   };
 
   const handleEdit = async () => {
+    if (editForm.password && editForm.password.trim().length < 6) {
+      toast.error('Temporary password must be at least 6 characters');
+      return;
+    }
     try {
       await employeeAPI.update(editModal._id, editForm);
       toast.success('Employee updated!');
@@ -62,7 +82,7 @@ export default function AdminEmployees() {
   };
 
   const openEdit = (emp) => {
-    setEditForm({ employeeId: emp.employeeId, email: emp.email });
+    setEditForm({ employeeId: emp.employeeId, email: emp.email, password: '' });
     setEditModal(emp);
   };
 
@@ -116,20 +136,42 @@ export default function AdminEmployees() {
       </div>
 
       {/* Add Modal */}
-      <Modal isOpen={addModal} onClose={() => setAddModal(false)} title="Add Employee">
+      <Modal isOpen={addModal} onClose={() => setAddModal(false)} title="Create Employee Login">
         <div className="form-grid">
           <div className="input-group">
             <label>Employee ID</label>
-            <input placeholder="e.g. SOL202513" value={addForm.employeeId} onChange={e => setAddForm(p => ({ ...p, employeeId: e.target.value }))} />
+            <input placeholder="e.g. SOL101226" value={addForm.employeeId} onChange={e => setAddForm(p => ({ ...p, employeeId: e.target.value }))} />
           </div>
           <div className="input-group">
             <label>Email</label>
-            <input type="email" placeholder="employee@email.com" value={addForm.email} onChange={e => setAddForm(p => ({ ...p, email: e.target.value }))} />
+            <input type="email" placeholder="employee@solvency.us" value={addForm.email} onChange={e => setAddForm(p => ({ ...p, email: e.target.value }))} />
+          </div>
+          <div className="input-group" style={{ gridColumn: '1 / -1' }}>
+            <label>Temporary Password</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                type="text"
+                placeholder="Min 6 characters (employee can change via Forgot Password)"
+                value={addForm.password}
+                onChange={e => setAddForm(p => ({ ...p, password: e.target.value }))}
+              />
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ whiteSpace: 'nowrap' }}
+                onClick={() => setAddForm(p => ({ ...p, password: generateTempPassword() }))}
+              >
+                <HiOutlineRefresh /> Generate
+              </button>
+            </div>
+            <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
+              Share this temporary password with the employee. They can log in with it or use Forgot Password to set their own.
+            </p>
           </div>
         </div>
         <div className="modal-footer">
           <button className="btn btn-secondary" onClick={() => setAddModal(false)}>Cancel</button>
-          <button className="btn btn-primary" onClick={handleAdd}>Save</button>
+          <button className="btn btn-primary" onClick={handleAdd}>Create Login</button>
         </div>
       </Modal>
 
@@ -166,6 +208,25 @@ export default function AdminEmployees() {
           <div className="input-group">
             <label>Email</label>
             <input type="email" value={editForm.email} onChange={e => setEditForm(p => ({ ...p, email: e.target.value }))} />
+          </div>
+          <div className="input-group" style={{ gridColumn: '1 / -1' }}>
+            <label>New Temporary Password (optional)</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                type="text"
+                placeholder="Leave blank to keep existing password"
+                value={editForm.password}
+                onChange={e => setEditForm(p => ({ ...p, password: e.target.value }))}
+              />
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ whiteSpace: 'nowrap' }}
+                onClick={() => setEditForm(p => ({ ...p, password: generateTempPassword() }))}
+              >
+                <HiOutlineRefresh /> Generate
+              </button>
+            </div>
           </div>
         </div>
         <div className="modal-footer">

@@ -50,22 +50,33 @@ exports.getEmployee = async (req, res) => {
 // Add employee (Admin)
 exports.addEmployee = async (req, res) => {
   try {
-    const { employeeId, email } = req.body;
+    const cleanEmpId = String(req.body.employeeId || '').trim().toUpperCase();
+    const cleanEmail = String(req.body.email || '').trim().toLowerCase();
+    const rawPassword = String(req.body.password || '').trim();
+
+    if (!cleanEmpId || !cleanEmail) {
+      return res.status(400).json({ message: 'Employee ID and email are required' });
+    }
+
+    const tempPassword = rawPassword || cleanEmpId;
+    if (tempPassword.length < 6) {
+      return res.status(400).json({ message: 'Temporary password must be at least 6 characters' });
+    }
 
     // Check if employee already exists
     const existingEmployee = await Employee.findOne({
-      $or: [{ employeeId }, { email: email.toLowerCase() }]
+      $or: [{ employeeId: cleanEmpId }, { email: cleanEmail }]
     });
 
     if (existingEmployee) {
       return res.status(400).json({ message: 'Employee with this ID or email already exists' });
     }
 
-    // Create employee with default password (employeeId)
+    // Create employee with admin-provided temporary password (or employeeId fallback)
     const employee = await Employee.create({
-      employeeId,
-      email: email.toLowerCase(),
-      password: employeeId // Default password is the employee ID
+      employeeId: cleanEmpId,
+      email: cleanEmail,
+      password: tempPassword
     });
 
     const employeeData = employee.toObject();
@@ -78,33 +89,40 @@ exports.addEmployee = async (req, res) => {
   }
 };
 
-// Update employee (Admin - ID and Email only)
+// Update employee (Admin - ID, Email, and optional Temporary Password reset)
 exports.updateEmployee = async (req, res) => {
   try {
-    const { employeeId, email } = req.body;
+    const cleanEmpId = req.body.employeeId ? String(req.body.employeeId).trim().toUpperCase() : '';
+    const cleanEmail = req.body.email ? String(req.body.email).trim().toLowerCase() : '';
+    const newTempPassword = req.body.password ? String(req.body.password).trim() : '';
 
     const employee = await Employee.findById(req.params.id);
     if (!employee) {
       return res.status(404).json({ message: 'Employee not found' });
     }
 
+    if (newTempPassword && newTempPassword.length < 6) {
+      return res.status(400).json({ message: 'Temporary password must be at least 6 characters' });
+    }
+
     // Check for duplicate email/ID (excluding current employee)
-    if (email && email !== employee.email) {
-      const emailExists = await Employee.findOne({ email: email.toLowerCase(), _id: { $ne: req.params.id } });
+    if (cleanEmail && cleanEmail !== employee.email) {
+      const emailExists = await Employee.findOne({ email: cleanEmail, _id: { $ne: req.params.id } });
       if (emailExists) {
         return res.status(400).json({ message: 'Email already in use' });
       }
     }
 
-    if (employeeId && employeeId !== employee.employeeId) {
-      const idExists = await Employee.findOne({ employeeId, _id: { $ne: req.params.id } });
+    if (cleanEmpId && cleanEmpId !== employee.employeeId) {
+      const idExists = await Employee.findOne({ employeeId: cleanEmpId, _id: { $ne: req.params.id } });
       if (idExists) {
         return res.status(400).json({ message: 'Employee ID already in use' });
       }
     }
 
-    if (employeeId) employee.employeeId = employeeId;
-    if (email) employee.email = email.toLowerCase();
+    if (cleanEmpId) employee.employeeId = cleanEmpId;
+    if (cleanEmail) employee.email = cleanEmail;
+    if (newTempPassword) employee.password = newTempPassword;
 
     await employee.save();
 
