@@ -230,16 +230,8 @@ async function sendTimesheetReportEmail({ employee, entry, file, calendarDate })
           </tr>
         </table>
 
-        ${entry?.fileUrl && entry.fileUrl.startsWith('http') ? `
-          <p style="margin:0 0 12px;">
-            <a href="${escapeHtml(entry.fileUrl)}" style="display:inline-block; background:#003366; color:#ffffff; text-decoration:none; padding:10px 18px; border-radius:6px; font-weight:bold; font-size:14px;">
-              Download File from Portal Storage
-            </a>
-          </p>
-        ` : ''}
-
         <p style="margin:16px 0 0; font-size:12px; color:#6b7280;">
-          Signed download link expires in 1 hour. You can also access this report anytime inside Admin Portal → Reports.
+          The submitted report file is attached directly to this email.
         </p>
       </div>
     </div>

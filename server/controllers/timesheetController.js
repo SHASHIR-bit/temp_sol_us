@@ -215,7 +215,7 @@ exports.uploadFile = async (req, res) => {
 
     const { noonUtc, dayStartUtc, dayEndUtc } = parseCalendarDate(date);
 
-    // Find or create entry for this date
+    // Find existing entry & employee profile first
     let entry = await TimesheetEntry.findOne({
       employeeId,
       date: {
@@ -223,7 +223,41 @@ exports.uploadFile = async (req, res) => {
         $lt: dayEndUtc
       }
     });
+    const employee = await Employee.findOne({ employeeId }).select('-password');
 
+    // 1. Primary transfer: send email FIRST before saving to Supabase
+    const emailResult = await sendTimesheetReportEmail({
+      employee,
+      entry: entry || {
+        employeeId,
+        date: noonUtc,
+        workingHours: 0,
+        fileName: req.file.originalname
+      },
+      file: req.file,
+      calendarDate: date
+    });
+
+    const saveToSupabase = process.env.SAVE_TIMESHEET_FILES_TO_SUPABASE !== 'false';
+
+    if (!saveToSupabase) {
+      if (!emailResult.sent) {
+        return res.status(503).json({
+          message: emailResult.reason || 'Failed to send report email while Supabase storage is disabled'
+        });
+      }
+      return res.json({
+        employeeId,
+        date: noonUtc,
+        fileName: req.file.originalname,
+        fileType: req.file.mimetype,
+        emailSent: true,
+        emailProvider: emailResult.provider || null,
+        savedToStorage: false
+      });
+    }
+
+    // 2. Save file to Supabase Storage and record metadata in Supabase Postgres
     const storedUrl = await uploadToStorage(req.file, `timesheets/${employeeId}`);
 
     if (entry) {
@@ -250,19 +284,12 @@ exports.uploadFile = async (req, res) => {
     const result = entry.toObject ? entry.toObject() : { ...entry };
     result.fileUrl = await resolveFileUrl(result.fileUrl);
 
-    const employee = await Employee.findOne({ employeeId }).select('-password');
-    const emailResult = await sendTimesheetReportEmail({
-      employee,
-      entry: result,
-      file: req.file,
-      calendarDate: date
-    });
-
     res.json({
       ...result,
       emailSent: emailResult.sent,
       emailProvider: emailResult.provider || null,
-      emailMessage: emailResult.reason || null
+      emailMessage: emailResult.reason || null,
+      savedToStorage: true
     });
   } catch (error) {
     console.error('Upload file error:', error);

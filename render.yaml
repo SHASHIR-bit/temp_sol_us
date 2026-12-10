@@ -23,3 +23,5 @@ services:
         value: timesheets@solvency.us
       - key: TIMESHEET_EMAIL_TO
         value: timesheets@solvency.us
+      - key: SAVE_TIMESHEET_FILES_TO_SUPABASE
+        value: "true"

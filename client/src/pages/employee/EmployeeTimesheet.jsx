@@ -65,15 +65,17 @@ export default function EmployeeTimesheet() {
     formData.append('date', localDate);
     try {
       const res = await timesheetAPI.upload(formData);
-      if (res.data?.emailSent) {
-        toast.success('File uploaded & emailed to timesheets@solvency.us!');
+      if (res.data?.emailSent && res.data?.savedToStorage === false) {
+        toast.success('Report emailed to timesheets@solvency.us!');
+      } else if (res.data?.emailSent) {
+        toast.success('File emailed to timesheets@solvency.us & saved to portal!');
       } else {
         toast.success('File uploaded!');
       }
       setFile(null);
       loadData();
     } catch (err) {
-      toast.error('Upload failed');
+      toast.error(err.response?.data?.message || 'Upload failed');
     }
   };
 
