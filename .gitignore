@@ -1,0 +1,25 @@
+# Dependencies
+**/node_modules/
+
+# Environment secrets (NEVER commit!)
+**/.env
+**/.env.local
+**/.env.*.local
+
+# Build outputs
+**/dist/
+
+# Local runtime data & uploads (stored in Supabase in cloud)
+server/data/
+server/uploads/
+
+# Legacy HTML/PHP archive & local credential scratch notes
+Solvency.us/
+frontend-website/public/vendor/
+Xdocumentation/cred.md
+
+# OS / Editor / Logs
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
