@@ -246,7 +246,19 @@ function getInitialData() {
     ],
     jobapplications: [],
     messages: [],
-    monthlyworkinghours: []
+    monthlyworkinghours: [],
+    platformsettings: [
+      {
+        _id: 'default',
+        id: 'default',
+        saveReportsToDatabase: true,
+        sendReportsViaEmail: true,
+        timesheetEmailFrom: 'timesheets@solvency.us',
+        timesheetEmailTo: 'timesheets@solvency.us',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      }
+    ]
   };
 }
 
@@ -564,7 +576,8 @@ const models = {
   JobPosting: createModel('JobPosting', 'jobpostings'),
   JobApplication: createModel('JobApplication', 'jobapplications'),
   Message: createModel('Message', 'messages'),
-  MonthlyWorkingHours: createModel('MonthlyWorkingHours', 'monthlyworkinghours')
+  MonthlyWorkingHours: createModel('MonthlyWorkingHours', 'monthlyworkinghours'),
+  PlatformSettings: createModel('PlatformSettings', 'platformsettings')
 };
 
 module.exports = {

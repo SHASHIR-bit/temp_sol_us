@@ -1,6 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { HiOutlineViewGrid, HiOutlineUsers, HiOutlineClock, HiOutlineDocumentReport, HiOutlineCalendar, HiOutlineCog, HiOutlineHome, HiOutlineUser, HiOutlineLogout, HiOutlineKey, HiOutlineBriefcase, HiOutlineInbox } from 'react-icons/hi';
+import { HiOutlineViewGrid, HiOutlineUsers, HiOutlineClock, HiOutlineDocumentReport, HiOutlineCalendar, HiOutlineCog, HiOutlineHome, HiOutlineUser, HiOutlineLogout, HiOutlineKey, HiOutlineBriefcase, HiOutlineInbox, HiOutlineAdjustments } from 'react-icons/hi';
 
 const adminLinks = [
   { to: '/admin/dashboard', icon: <HiOutlineViewGrid />, label: 'Dashboard' },
@@ -10,6 +10,7 @@ const adminLinks = [
   { to: '/admin/holidays', icon: <HiOutlineCalendar />, label: 'Manage Holidays' },
   { to: '/admin/careers', icon: <HiOutlineBriefcase />, label: 'Careers' },
   { to: '/admin/inbox', icon: <HiOutlineInbox />, label: 'Inbox' },
+  { to: '/admin/platform-settings', icon: <HiOutlineAdjustments />, label: 'Platform Settings' },
   { to: '/admin/settings', icon: <HiOutlineCog />, label: 'Settings' },
 ];
 

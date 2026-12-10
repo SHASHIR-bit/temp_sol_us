@@ -166,6 +166,21 @@ const TABLE_CONFIG = {
     },
     numericFields: [],
     nullableFields: ['readAt']
+  },
+  PlatformSettings: {
+    table: 'platform_settings',
+    fields: {
+      _id: 'id',
+      id: 'id',
+      saveReportsToDatabase: 'save_reports_to_database',
+      sendReportsViaEmail: 'send_reports_via_email',
+      timesheetEmailFrom: 'timesheet_email_from',
+      timesheetEmailTo: 'timesheet_email_to',
+      createdAt: 'created_at',
+      updatedAt: 'updated_at'
+    },
+    numericFields: [],
+    nullableFields: []
   }
 };
 

@@ -73,6 +73,8 @@ export const adminAPI = {
   createAdmin: (data) => api.post('/admin/create', data),
   getDashboardStats: () => api.get('/admin/dashboard-stats'),
   getReports: (params) => api.get('/admin/reports', { params }),
+  getPlatformSettings: () => api.get('/admin/platform-settings'),
+  updatePlatformSettings: (data) => api.put('/admin/platform-settings', data),
 };
 
 // Careers

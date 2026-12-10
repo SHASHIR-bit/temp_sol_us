@@ -25,6 +25,7 @@ import AdminReports from './pages/admin/AdminReports';
 import AdminHolidays from './pages/admin/AdminHolidays';
 import AdminCareers from './pages/admin/AdminCareers';
 import AdminSettings from './pages/admin/AdminSettings';
+import AdminPlatformSettings from './pages/admin/AdminPlatformSettings';
 import AdminInbox from './pages/admin/AdminInbox';
 
 function App() {
@@ -63,6 +64,7 @@ function App() {
             <Route path="holidays" element={<AdminHolidays />} />
             <Route path="careers" element={<AdminCareers />} />
             <Route path="inbox" element={<AdminInbox />} />
+            <Route path="platform-settings" element={<AdminPlatformSettings />} />
             <Route path="settings" element={<AdminSettings />} />
           </Route>
 

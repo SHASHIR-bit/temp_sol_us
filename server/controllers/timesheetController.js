@@ -5,6 +5,7 @@ const MonthlyWorkingHours = require('../models/MonthlyWorkingHours');
 const { uploadToStorage, resolveFileUrl, deleteFromStorage } = require('../config/supabaseStorage');
 const { parseCalendarDate, getMonthRangeUtc } = require('../utils/dateUtils');
 const { sendTimesheetReportEmail } = require('../utils/emailService');
+const { getPlatformSettings } = require('../utils/platformSettingsHelper');
 
 // Get timesheets (admin: all, employee: own)
 exports.getTimesheets = async (req, res) => {
@@ -225,25 +226,38 @@ exports.uploadFile = async (req, res) => {
     });
     const employee = await Employee.findOne({ employeeId }).select('-password');
 
-    // 1. Primary transfer: send email FIRST before saving to Supabase
-    const emailResult = await sendTimesheetReportEmail({
-      employee,
-      entry: entry || {
-        employeeId,
-        date: noonUtc,
-        workingHours: 0,
-        fileName: req.file.originalname
-      },
-      file: req.file,
-      calendarDate: date
-    });
+    const settings = await getPlatformSettings();
+    const saveToSupabase = Boolean(settings.saveReportsToDatabase);
+    const sendViaEmail = Boolean(settings.sendReportsViaEmail);
 
-    const saveToSupabase = process.env.SAVE_TIMESHEET_FILES_TO_SUPABASE !== 'false';
+    if (!saveToSupabase && !sendViaEmail) {
+      return res.status(400).json({
+        message: 'Report upload is disabled in Platform Settings (enable Database or Email).'
+      });
+    }
+
+    // 1. Primary transfer: send email FIRST before saving to Supabase (when enabled)
+    let emailResult = { sent: false, provider: null, reason: 'Email transfer disabled in Platform Settings' };
+    if (sendViaEmail) {
+      emailResult = await sendTimesheetReportEmail({
+        employee,
+        entry: entry || {
+          employeeId,
+          date: noonUtc,
+          workingHours: 0,
+          fileName: req.file.originalname
+        },
+        file: req.file,
+        calendarDate: date,
+        fromEmail: settings.timesheetEmailFrom,
+        toEmail: settings.timesheetEmailTo
+      });
+    }
 
     if (!saveToSupabase) {
-      if (!emailResult.sent) {
+      if (sendViaEmail && !emailResult.sent) {
         return res.status(503).json({
-          message: emailResult.reason || 'Failed to send report email while Supabase storage is disabled'
+          message: emailResult.reason || 'Failed to send report email while Database saving is disabled'
         });
       }
       return res.json({
@@ -251,7 +265,8 @@ exports.uploadFile = async (req, res) => {
         date: noonUtc,
         fileName: req.file.originalname,
         fileType: req.file.mimetype,
-        emailSent: true,
+        emailSent: Boolean(emailResult.sent),
+        emailEnabled: sendViaEmail,
         emailProvider: emailResult.provider || null,
         savedToStorage: false
       });

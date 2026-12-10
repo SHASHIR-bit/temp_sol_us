@@ -153,9 +153,9 @@ function isEmailProviderConfigured() {
   return Boolean(process.env.RESEND_API_KEY || process.env.BREVO_API_KEY || isSmtpConfigured());
 }
 
-async function sendTimesheetReportEmail({ employee, entry, file, calendarDate }) {
-  const fromEmail = process.env.TIMESHEET_EMAIL_FROM || 'timesheets@solvency.us';
-  const toEmail = process.env.TIMESHEET_EMAIL_TO || 'timesheets@solvency.us';
+async function sendTimesheetReportEmail({ employee, entry, file, calendarDate, fromEmail: overrideFrom, toEmail: overrideTo }) {
+  const fromEmail = overrideFrom || process.env.TIMESHEET_EMAIL_FROM || 'timesheets@solvency.us';
+  const toEmail = overrideTo || process.env.TIMESHEET_EMAIL_TO || 'timesheets@solvency.us';
 
   const fullName = [employee?.firstName, employee?.lastName].filter(Boolean).join(' ').trim() || employee?.employeeId || 'Employee';
   const employeeId = employee?.employeeId || entry?.employeeId || 'N/A';

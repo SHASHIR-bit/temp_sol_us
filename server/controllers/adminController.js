@@ -3,6 +3,8 @@ const Employee = require('../models/Employee');
 const TimesheetEntry = require('../models/TimesheetEntry');
 const { resolveFileUrl } = require('../config/supabaseStorage');
 const { getMonthRangeUtc } = require('../utils/dateUtils');
+const { getPlatformSettings } = require('../utils/platformSettingsHelper');
+const { isEmailProviderConfigured } = require('../utils/emailService');
 
 exports.createAdmin = async (req, res) => {
   try {
@@ -121,6 +123,73 @@ exports.getReports = async (req, res) => {
 
     res.json({ employee, entries: resolvedEntries, totalHours, daysWorked, month: m, year: y });
   } catch (error) {
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+exports.getPlatformSettings = async (req, res) => {
+  try {
+    const settings = await getPlatformSettings();
+    res.json({
+      saveReportsToDatabase: Boolean(settings.saveReportsToDatabase),
+      sendReportsViaEmail: Boolean(settings.sendReportsViaEmail),
+      timesheetEmailFrom: settings.timesheetEmailFrom || 'timesheets@solvency.us',
+      timesheetEmailTo: settings.timesheetEmailTo || 'timesheets@solvency.us',
+      emailProviderConfigured: isEmailProviderConfigured()
+    });
+  } catch (error) {
+    console.error('Get platform settings error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+exports.updatePlatformSettings = async (req, res) => {
+  try {
+    const {
+      saveReportsToDatabase,
+      sendReportsViaEmail,
+      timesheetEmailFrom,
+      timesheetEmailTo
+    } = req.body;
+
+    const settings = await getPlatformSettings();
+
+    const nextSaveDb =
+      typeof saveReportsToDatabase === 'boolean'
+        ? saveReportsToDatabase
+        : Boolean(settings.saveReportsToDatabase);
+    const nextSendEmail =
+      typeof sendReportsViaEmail === 'boolean'
+        ? sendReportsViaEmail
+        : Boolean(settings.sendReportsViaEmail);
+
+    if (!nextSaveDb && !nextSendEmail) {
+      return res.status(400).json({
+        message: 'At least one destination (Database or Email) must remain enabled.'
+      });
+    }
+
+    settings.saveReportsToDatabase = nextSaveDb;
+    settings.sendReportsViaEmail = nextSendEmail;
+    if (timesheetEmailFrom !== undefined && String(timesheetEmailFrom).trim()) {
+      settings.timesheetEmailFrom = String(timesheetEmailFrom).trim();
+    }
+    if (timesheetEmailTo !== undefined && String(timesheetEmailTo).trim()) {
+      settings.timesheetEmailTo = String(timesheetEmailTo).trim();
+    }
+
+    await settings.save();
+
+    res.json({
+      saveReportsToDatabase: Boolean(settings.saveReportsToDatabase),
+      sendReportsViaEmail: Boolean(settings.sendReportsViaEmail),
+      timesheetEmailFrom: settings.timesheetEmailFrom,
+      timesheetEmailTo: settings.timesheetEmailTo,
+      emailProviderConfigured: isEmailProviderConfigured(),
+      message: 'Platform settings updated successfully'
+    });
+  } catch (error) {
+    console.error('Update platform settings error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 };
