@@ -1,6 +1,27 @@
 const Employee = require('../models/Employee');
 const TimesheetEntry = require('../models/TimesheetEntry');
 const { deleteFromStorage } = require('../config/supabaseStorage');
+const { sendEmployeeCredentialsEmail, resolvePortalBaseUrl } = require('../utils/emailService');
+const { getPlatformSettings } = require('../utils/platformSettingsHelper');
+
+async function notifyEmployeeCredentials({ req, employee, temporaryPassword, isPasswordReset = false }) {
+  let fromEmail;
+  try {
+    const settings = await getPlatformSettings();
+    fromEmail = settings?.timesheetEmailFrom;
+  } catch (err) {
+    console.error('Load platform settings for employee email failed:', err.message);
+  }
+
+  return sendEmployeeCredentialsEmail({
+    employeeId: employee.employeeId,
+    email: employee.email,
+    temporaryPassword,
+    portalBaseUrl: resolvePortalBaseUrl(req),
+    fromEmail,
+    isPasswordReset
+  });
+}
 
 // Get all employees
 exports.getAllEmployees = async (req, res) => {
@@ -82,7 +103,19 @@ exports.addEmployee = async (req, res) => {
     const employeeData = employee.toObject();
     delete employeeData.password;
 
-    res.status(201).json(employeeData);
+    const emailResult = await notifyEmployeeCredentials({
+      req,
+      employee,
+      temporaryPassword: tempPassword,
+      isPasswordReset: false
+    });
+
+    res.status(201).json({
+      ...employeeData,
+      emailSent: Boolean(emailResult.sent),
+      emailProvider: emailResult.provider || null,
+      emailMessage: emailResult.reason || null
+    });
   } catch (error) {
     console.error('Add employee error:', error);
     res.status(500).json({ message: 'Server error' });
@@ -129,7 +162,23 @@ exports.updateEmployee = async (req, res) => {
     const employeeData = employee.toObject();
     delete employeeData.password;
 
-    res.json(employeeData);
+    let emailResult = { sent: false, provider: null, reason: null };
+    if (newTempPassword) {
+      emailResult = await notifyEmployeeCredentials({
+        req,
+        employee,
+        temporaryPassword: newTempPassword,
+        isPasswordReset: true
+      });
+    }
+
+    res.json({
+      ...employeeData,
+      emailAttempted: Boolean(newTempPassword),
+      emailSent: Boolean(emailResult.sent),
+      emailProvider: emailResult.provider || null,
+      emailMessage: emailResult.reason || null
+    });
   } catch (error) {
     console.error('Update employee error:', error);
     res.status(500).json({ message: 'Server error' });
@@ -186,7 +235,23 @@ exports.updateProfile = async (req, res) => {
     const employeeData = employee.toObject();
     delete employeeData.password;
 
-    res.json(employeeData);
+    let emailResult = { sent: false, provider: null, reason: null };
+    if (newTempPassword) {
+      emailResult = await notifyEmployeeCredentials({
+        req,
+        employee,
+        temporaryPassword: newTempPassword,
+        isPasswordReset: true
+      });
+    }
+
+    res.json({
+      ...employeeData,
+      emailAttempted: Boolean(newTempPassword),
+      emailSent: Boolean(emailResult.sent),
+      emailProvider: emailResult.provider || null,
+      emailMessage: emailResult.reason || null
+    });
   } catch (error) {
     console.error('Update profile error:', error);
     res.status(500).json({ message: 'Server error' });

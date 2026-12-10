@@ -2,7 +2,7 @@ const Admin = require('../models/Admin');
 const Employee = require('../models/Employee');
 const { generateToken } = require('../middleware/auth');
 const crypto = require('crypto');
-const { sendEmail, isEmailProviderConfigured } = require('../utils/emailService');
+const { sendEmail, isEmailProviderConfigured, resolvePortalBaseUrl } = require('../utils/emailService');
 
 // Login (Admin or Employee)
 exports.login = async (req, res) => {
@@ -136,12 +136,7 @@ exports.forgotPassword = async (req, res) => {
     await user.save();
 
     const resetPath = `/reset-password/${resetToken}?role=${actualRole}`;
-    const reqOrigin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
-    const basePortalOrigin = process.env.CLIENT_URL
-      ? process.env.CLIENT_URL.split(',')[0].trim().replace(/\/$/, '')
-      : (process.env.NODE_ENV === 'production' || req.get('referer')?.includes('/portal')
-        ? `${reqOrigin}/portal`
-        : reqOrigin);
+    const basePortalOrigin = resolvePortalBaseUrl(req);
     const resetUrl = `${basePortalOrigin}${resetPath}`;
 
     if (isEmailProviderConfigured()) {

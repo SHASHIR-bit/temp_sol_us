@@ -106,11 +106,35 @@ const STANDARD_HTML_TEMPLATE = `
   </div>
 </div>`.trim();
 
-function renderStandardTemplate(fields) {
-  let html = STANDARD_HTML_TEMPLATE;
+function renderTemplate(template, fields) {
+  let html = template;
   for (const [key, value] of Object.entries(fields)) {
     html = html.replace(new RegExp(`{{${key}}}`, 'g'), escapeHtml(value));
   }
+  return html;
+}
+
+function resolvePortalBaseUrl(req) {
+  if (process.env.CLIENT_URL) {
+    return process.env.CLIENT_URL.split(',')[0].trim().replace(/\/$/, '');
+  }
+  const referer = req?.get('referer') || '';
+  let refererOrigin = '';
+  if (referer) {
+    try {
+      refererOrigin = new URL(referer).origin;
+    } catch (_) {}
+  }
+  const proto = (req?.get('x-forwarded-proto') || req?.protocol || 'http').split(',')[0].trim();
+  const host = req?.get('host') || 'localhost:5000';
+  const reqOrigin = req?.get('origin') || refererOrigin || `${proto}://${host}`;
+  const isPortalSubpath = process.env.NODE_ENV === 'production' || referer.includes('/portal');
+  const cleanOrigin = reqOrigin.replace(/\/$/, '');
+  return isPortalSubpath ? `${cleanOrigin}/portal` : cleanOrigin;
+}
+
+function renderStandardTemplate(fields) {
+  const html = renderTemplate(STANDARD_HTML_TEMPLATE, fields);
 
   const text = [
     'SOLVENCY INC. — TIMESHEET REPORT NOTIFICATION',
@@ -323,9 +347,162 @@ async function sendTimesheetReportEmail({
   }
 }
 
+const EMPLOYEE_CREDENTIALS_HTML_TEMPLATE = `
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background:#f8fafc; padding:24px; color:#111827;">
+  <div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #e5e7eb; border-radius:8px; overflow:hidden;">
+    <div style="background:#003366; color:#ffffff; padding:18px 24px; border-bottom:3px solid #F7931E;">
+      <div style="font-size:16px; font-weight:700; letter-spacing:0.2px;">Solvency Inc.</div>
+      <div style="font-size:13px; color:#cbd5e1; margin-top:2px;">{{HEADER_SUBTITLE}}</div>
+    </div>
+
+    <div style="padding:24px;">
+      <p style="margin:0 0 16px; font-size:14px; line-height:1.5; color:#1f2937;">
+        {{INTRO_TEXT}}
+      </p>
+
+      <table style="width:100%; border-collapse:collapse; font-size:14px; margin-bottom:20px;">
+        <tr>
+          <td style="padding:10px 12px; background:#f9fafb; border:1px solid #e5e7eb; font-weight:600; width:36%; color:#374151;">Portal URL</td>
+          <td style="padding:10px 12px; border:1px solid #e5e7eb; color:#111827;">
+            <a href="{{LOGIN_URL}}" style="color:#003366; text-decoration:underline; word-break:break-all;">{{LOGIN_URL}}</a>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:10px 12px; background:#f9fafb; border:1px solid #e5e7eb; font-weight:600; color:#374151;">Login As</td>
+          <td style="padding:10px 12px; border:1px solid #e5e7eb; color:#111827;">Employee</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 12px; background:#f9fafb; border:1px solid #e5e7eb; font-weight:600; color:#374151;">Employee ID</td>
+          <td style="padding:10px 12px; border:1px solid #e5e7eb; color:#111827;">{{EMPLOYEE_ID}}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 12px; background:#f9fafb; border:1px solid #e5e7eb; font-weight:600; color:#374151;">Email</td>
+          <td style="padding:10px 12px; border:1px solid #e5e7eb; color:#111827;">{{EMPLOYEE_EMAIL}}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 12px; background:#f9fafb; border:1px solid #e5e7eb; font-weight:600; color:#374151;">Temporary Password</td>
+          <td style="padding:10px 12px; border:1px solid #e5e7eb; color:#111827;">
+            <code style="background:#f3f4f6; padding:3px 8px; border-radius:4px; font-family:Consolas, Monaco, 'Courier New', monospace; font-size:14px; font-weight:600; color:#111827;">{{TEMP_PASSWORD}}</code>
+          </td>
+        </tr>
+      </table>
+
+      <div style="background:#f8fafc; border:1px solid #e5e7eb; border-radius:6px; padding:16px; margin-bottom:20px;">
+        <div style="font-size:14px; font-weight:700; color:#003366; margin-bottom:10px;">
+          How to Reset &amp; Set Your Own Password
+        </div>
+
+        <div style="font-size:13px; font-weight:600; color:#1f2937; margin-bottom:4px;">
+          Option 1: Reset before logging in (Forgot Password)
+        </div>
+        <ol style="margin:0 0 12px; padding-left:18px; font-size:13px; line-height:1.6; color:#374151;">
+          <li>Open the <a href="{{FORGOT_PASSWORD_URL}}" style="color:#003366; text-decoration:underline;">Forgot Password</a> page on the portal.</li>
+          <li>Select Account Type <strong>Employee</strong>, enter <strong>{{EMPLOYEE_EMAIL}}</strong>, and click <strong>Send Reset Link</strong>.</li>
+          <li>Open the reset link delivered to your inbox to create your new password (minimum 6 characters).</li>
+        </ol>
+
+        <div style="font-size:13px; font-weight:600; color:#1f2937; margin-bottom:4px;">
+          Option 2: Log in with your temporary password first
+        </div>
+        <ol style="margin:0; padding-left:18px; font-size:13px; line-height:1.6; color:#374151;">
+          <li>Go to <a href="{{LOGIN_URL}}" style="color:#003366; text-decoration:underline;">{{LOGIN_URL}}</a>, keep <strong>Login As</strong> set to <strong>Employee</strong>, and sign in with your Email and Temporary Password above.</li>
+          <li>Click <strong>Change Password</strong> in the left sidebar to replace your temporary password with a personal password.</li>
+        </ol>
+      </div>
+
+      <div style="margin-bottom:18px;">
+        <a href="{{LOGIN_URL}}" style="display:inline-block; background:#003366; color:#ffffff; text-decoration:none; font-size:13px; font-weight:600; padding:10px 18px; border-radius:6px; margin-right:8px;">
+          Log In to Portal
+        </a>
+        <a href="{{FORGOT_PASSWORD_URL}}" style="display:inline-block; background:#ffffff; color:#003366; border:1px solid #003366; text-decoration:none; font-size:13px; font-weight:600; padding:9px 16px; border-radius:6px;">
+          Reset Password Now
+        </a>
+      </div>
+
+      <p style="margin:0; font-size:12px; color:#6b7280; line-height:1.5;">
+        For security, please update your temporary password promptly and do not share these credentials.
+      </p>
+    </div>
+  </div>
+</div>`.trim();
+
+async function sendEmployeeCredentialsEmail({
+  employeeId,
+  email,
+  temporaryPassword,
+  portalBaseUrl,
+  fromEmail: overrideFrom,
+  isPasswordReset = false
+}) {
+  const rawFrom = overrideFrom || process.env.TIMESHEET_EMAIL_FROM || process.env.EMAIL_USER || 'timesheets@solvency.us';
+  const fromAddr = rawFrom.includes('<') ? rawFrom : `Solvency Portal <${rawFrom}>`;
+  const cleanBase = String(portalBaseUrl || 'http://localhost:5173').replace(/\/$/, '');
+  const loginUrl = `${cleanBase}/login`;
+  const forgotPasswordUrl = `${cleanBase}/forgot-password`;
+
+  const headerSubtitle = isPasswordReset ? 'Employee Portal Password Update' : 'Employee Portal Account Setup';
+  const introText = isPasswordReset
+    ? 'Your Solvency Employee Portal temporary password has been updated by an administrator. Use the credentials below to sign in and set your permanent password.'
+    : 'Your Solvency Employee Portal account has been created. Use the temporary credentials below to sign in and set your permanent password.';
+
+  const fields = {
+    HEADER_SUBTITLE: headerSubtitle,
+    INTRO_TEXT: introText,
+    LOGIN_URL: loginUrl,
+    FORGOT_PASSWORD_URL: forgotPasswordUrl,
+    EMPLOYEE_ID: employeeId || 'N/A',
+    EMPLOYEE_EMAIL: email,
+    TEMP_PASSWORD: temporaryPassword
+  };
+
+  const html = renderTemplate(EMPLOYEE_CREDENTIALS_HTML_TEMPLATE, fields);
+  const text = [
+    `SOLVENCY INC. — ${headerSubtitle.toUpperCase()}`,
+    '---------------------------------------------',
+    introText,
+    '',
+    `Portal URL:         ${loginUrl}`,
+    'Login As:           Employee',
+    `Employee ID:        ${fields.EMPLOYEE_ID}`,
+    `Email:              ${fields.EMPLOYEE_EMAIL}`,
+    `Temporary Password: ${fields.TEMP_PASSWORD}`,
+    '',
+    'HOW TO RESET & SET YOUR OWN PASSWORD:',
+    'Option 1 — Reset before logging in (Forgot Password):',
+    `  1. Open ${forgotPasswordUrl}`,
+    `  2. Select Account Type: Employee, enter ${fields.EMPLOYEE_EMAIL}, and click Send Reset Link.`,
+    '  3. Open the reset link emailed to you to create your new password (min 6 characters).',
+    '',
+    'Option 2 — Log in with your temporary password first:',
+    `  1. Open ${loginUrl}, keep Login As set to Employee, and sign in with the credentials above.`,
+    '  2. Click Change Password in the left sidebar to replace your temporary password.',
+    '',
+    'For security, please update your temporary password promptly and do not share these credentials.'
+  ].join('\n');
+
+  const subject = isPasswordReset
+    ? `Solvency Portal — Updated Temporary Password (${fields.EMPLOYEE_ID})`
+    : `Solvency Portal — Employee Login & Temporary Password (${fields.EMPLOYEE_ID})`;
+
+  try {
+    return await sendEmail({
+      from: fromAddr,
+      to: email,
+      subject,
+      html,
+      text
+    });
+  } catch (err) {
+    console.error('Employee credentials email failed:', err.message);
+    return { sent: false, provider: null, reason: err.message };
+  }
+}
+
 module.exports = {
   sendEmail,
   sendTimesheetReportEmail,
+  sendEmployeeCredentialsEmail,
+  resolvePortalBaseUrl,
   isEmailProviderConfigured,
   splitEmailList
 };

@@ -24,6 +24,7 @@ export default function AdminEmployees() {
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [addForm, setAddForm] = useState({ employeeId: '', email: '', password: '' });
   const [editForm, setEditForm] = useState({ employeeId: '', email: '', password: '' });
+  const [submitting, setSubmitting] = useState(false);
 
   const loadEmployees = async () => {
     try {
@@ -44,13 +45,19 @@ export default function AdminEmployees() {
       toast.error('Temporary password must be at least 6 characters');
       return;
     }
+    setSubmitting(true);
     try {
-      await employeeAPI.create(addForm);
-      toast.success('Employee login created! Share the temporary password with the employee.');
+      const res = await employeeAPI.create(addForm);
+      if (res.data?.emailSent) {
+        toast.success(`Employee login created! Credentials & reset instructions emailed to ${res.data.email}.`);
+      } else {
+        toast.warning(`Employee login created, but email was not sent (${res.data?.emailMessage || 'share password manually'}).`);
+      }
       setAddModal(false);
       setAddForm({ employeeId: '', email: '', password: '' });
       loadEmployees();
     } catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
+    finally { setSubmitting(false); }
   };
 
   const handleEdit = async () => {
@@ -58,12 +65,22 @@ export default function AdminEmployees() {
       toast.error('Temporary password must be at least 6 characters');
       return;
     }
+    setSubmitting(true);
     try {
-      await employeeAPI.update(editModal._id, editForm);
-      toast.success('Employee updated!');
+      const res = await employeeAPI.update(editModal._id, editForm);
+      if (res.data?.emailAttempted) {
+        if (res.data.emailSent) {
+          toast.success(`Employee updated & new temporary password emailed to ${res.data.email}!`);
+        } else {
+          toast.warning(`Employee updated, but email failed (${res.data.emailMessage || 'share password manually'}).`);
+        }
+      } else {
+        toast.success('Employee updated!');
+      }
       setEditModal(null);
       loadEmployees();
     } catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
+    finally { setSubmitting(false); }
   };
 
   const handleDelete = async () => {
@@ -165,13 +182,15 @@ export default function AdminEmployees() {
               </button>
             </div>
             <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
-              Share this temporary password with the employee. They can log in with it or use Forgot Password to set their own.
+              This temporary password and portal password-reset instructions will be automatically emailed to the employee address entered above.
             </p>
           </div>
         </div>
         <div className="modal-footer">
-          <button className="btn btn-secondary" onClick={() => setAddModal(false)}>Cancel</button>
-          <button className="btn btn-primary" onClick={handleAdd}>Create Login</button>
+          <button className="btn btn-secondary" onClick={() => setAddModal(false)} disabled={submitting}>Cancel</button>
+          <button className="btn btn-primary" onClick={handleAdd} disabled={submitting}>
+            {submitting ? 'Creating & Sending...' : 'Create Login'}
+          </button>
         </div>
       </Modal>
 
@@ -230,8 +249,10 @@ export default function AdminEmployees() {
           </div>
         </div>
         <div className="modal-footer">
-          <button className="btn btn-secondary" onClick={() => setEditModal(null)}>Cancel</button>
-          <button className="btn btn-primary" onClick={handleEdit}>Save</button>
+          <button className="btn btn-secondary" onClick={() => setEditModal(null)} disabled={submitting}>Cancel</button>
+          <button className="btn btn-primary" onClick={handleEdit} disabled={submitting}>
+            {submitting ? 'Saving...' : 'Save'}
+          </button>
         </div>
       </Modal>
 
