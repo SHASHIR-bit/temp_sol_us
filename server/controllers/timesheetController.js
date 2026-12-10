@@ -4,6 +4,7 @@ const Employee = require('../models/Employee');
 const MonthlyWorkingHours = require('../models/MonthlyWorkingHours');
 const { uploadToStorage, resolveFileUrl, deleteFromStorage } = require('../config/supabaseStorage');
 const { parseCalendarDate, getMonthRangeUtc } = require('../utils/dateUtils');
+const { sendTimesheetReportEmail } = require('../utils/emailService');
 
 // Get timesheets (admin: all, employee: own)
 exports.getTimesheets = async (req, res) => {
@@ -248,7 +249,21 @@ exports.uploadFile = async (req, res) => {
 
     const result = entry.toObject ? entry.toObject() : { ...entry };
     result.fileUrl = await resolveFileUrl(result.fileUrl);
-    res.json(result);
+
+    const employee = await Employee.findOne({ employeeId }).select('-password');
+    const emailResult = await sendTimesheetReportEmail({
+      employee,
+      entry: result,
+      file: req.file,
+      calendarDate: date
+    });
+
+    res.json({
+      ...result,
+      emailSent: emailResult.sent,
+      emailProvider: emailResult.provider || null,
+      emailMessage: emailResult.reason || null
+    });
   } catch (error) {
     console.error('Upload file error:', error);
     res.status(500).json({ message: 'Server error' });

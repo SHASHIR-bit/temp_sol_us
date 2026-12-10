@@ -64,8 +64,12 @@ export default function EmployeeTimesheet() {
     const localDate = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`;
     formData.append('date', localDate);
     try {
-      await timesheetAPI.upload(formData);
-      toast.success('File uploaded!');
+      const res = await timesheetAPI.upload(formData);
+      if (res.data?.emailSent) {
+        toast.success('File uploaded & emailed to timesheets@solvency.us!');
+      } else {
+        toast.success('File uploaded!');
+      }
       setFile(null);
       loadData();
     } catch (err) {

@@ -2,7 +2,7 @@ const Admin = require('../models/Admin');
 const Employee = require('../models/Employee');
 const { generateToken } = require('../middleware/auth');
 const crypto = require('crypto');
-const nodemailer = require('nodemailer');
+const { sendEmail, isEmailProviderConfigured } = require('../utils/emailService');
 
 // Login (Admin or Employee)
 exports.login = async (req, res) => {
@@ -144,27 +144,12 @@ exports.forgotPassword = async (req, res) => {
         : reqOrigin);
     const resetUrl = `${basePortalOrigin}${resetPath}`;
 
-    const hasSmtp =
-      process.env.EMAIL_USER &&
-      process.env.EMAIL_PASS &&
-      !process.env.EMAIL_USER.includes('your_email') &&
-      !process.env.EMAIL_PASS.includes('your_app_password');
-
-    if (hasSmtp) {
-      const transporter = nodemailer.createTransport({
-        host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-        port: Number(process.env.EMAIL_PORT) || 587,
-        secure: false,
-        auth: {
-          user: process.env.EMAIL_USER,
-          pass: process.env.EMAIL_PASS
-        }
-      });
-
-      await transporter.sendMail({
-        from: `"Solvency Portal" <${process.env.EMAIL_USER}>`,
+    if (isEmailProviderConfigured()) {
+      await sendEmail({
+        from: process.env.TIMESHEET_EMAIL_FROM || process.env.EMAIL_USER || 'timesheets@solvency.us',
         to: user.email,
         subject: 'Reset Your Solvency Portal Password',
+        text: `Reset your Solvency Portal password (valid for 30 minutes): ${resetUrl}`,
         html: `<p>Click the link below to set your new password (valid for 30 minutes):</p><p><a href="${resetUrl}">${resetUrl}</a></p>`
       });
 
