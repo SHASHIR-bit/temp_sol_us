@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Calendar, momentLocalizer } from 'react-big-calendar';
 import moment from 'moment';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
@@ -9,6 +9,8 @@ import { parseCalendarDateLocal } from '../../utils/dateUtils';
 
 const localizer = momentLocalizer(moment);
 
+const MAX_REPORT_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+
 export default function EmployeeTimesheet() {
   const [entries, setEntries] = useState([]);
   const [monthlyHours, setMonthlyHours] = useState(0);
@@ -17,6 +19,7 @@ export default function EmployeeTimesheet() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [workingHours, setWorkingHours] = useState('');
   const [file, setFile] = useState(null);
+  const fileInputRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [holidays, setHolidays] = useState([]);
 
@@ -57,8 +60,27 @@ export default function EmployeeTimesheet() {
     }
   };
 
+  const handleFileChange = (e) => {
+    const selected = e.target.files?.[0];
+    if (!selected) {
+      setFile(null);
+      return;
+    }
+    if (selected.size > MAX_REPORT_FILE_BYTES) {
+      toast.error('File size must be 10 MB or less');
+      e.target.value = '';
+      setFile(null);
+      return;
+    }
+    setFile(selected);
+  };
+
   const handleUpload = async () => {
     if (!file) { toast.error('Select a file first'); return; }
+    if (file.size > MAX_REPORT_FILE_BYTES) {
+      toast.error('File size must be 10 MB or less');
+      return;
+    }
     const formData = new FormData();
     formData.append('file', file);
     const localDate = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`;
@@ -73,6 +95,7 @@ export default function EmployeeTimesheet() {
         toast.success('File uploaded!');
       }
       setFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
       loadData();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Upload failed');
@@ -208,7 +231,10 @@ export default function EmployeeTimesheet() {
           <div className="card">
             <h3 className="card-title" style={{ marginBottom: 16 }}>File Upload</h3>
             <div className="input-group">
-              <input type="file" onChange={e => setFile(e.target.files[0])} style={{ fontSize: 13 }} />
+              <input ref={fileInputRef} type="file" onChange={handleFileChange} style={{ fontSize: 13 }} />
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '6px' }}>
+                Maximum file size: 10 MB
+              </p>
             </div>
             <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }} onClick={handleUpload}>
               <HiOutlineUpload /> Upload File

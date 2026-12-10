@@ -38,7 +38,16 @@ const upload = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: 50 * 1024 * 1024 // 50MB max
+    fileSize: 50 * 1024 * 1024 // 50MB max (resumes / general)
+  }
+});
+
+// Strict 10MB limit for employee timesheet reports so every file is safely emailable
+upload.timesheetUpload = multer({
+  storage,
+  fileFilter,
+  limits: {
+    fileSize: 10 * 1024 * 1024 // 10MB max
   }
 });
 
