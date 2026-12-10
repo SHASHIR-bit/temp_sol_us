@@ -3,6 +3,7 @@ const Holiday = require('../models/Holiday');
 const Employee = require('../models/Employee');
 const MonthlyWorkingHours = require('../models/MonthlyWorkingHours');
 const { uploadToStorage, resolveFileUrl, deleteFromStorage } = require('../config/supabaseStorage');
+const { parseCalendarDate, getMonthRangeUtc } = require('../utils/dateUtils');
 
 // Get timesheets (admin: all, employee: own)
 exports.getTimesheets = async (req, res) => {
@@ -17,10 +18,9 @@ exports.getTimesheets = async (req, res) => {
       query.employeeId = employeeId;
     }
 
-    // Filter by month/year
+    // Filter by month/year using UTC month boundaries
     if (month && year) {
-      const startDate = new Date(year, month - 1, 1);
-      const endDate = new Date(year, month, 0, 23, 59, 59);
+      const { startDate, endDate } = getMonthRangeUtc(year, month);
       query.date = { $gte: startDate, $lte: endDate };
     }
 
@@ -45,11 +45,10 @@ exports.getTimesheets = async (req, res) => {
 exports.getTimesheetOverview = async (req, res) => {
   try {
     const { month, year, search } = req.query;
-    const m = parseInt(month) || new Date().getMonth() + 1;
-    const y = parseInt(year) || new Date().getFullYear();
+    const m = parseInt(month) || new Date().getUTCMonth() + 1;
+    const y = parseInt(year) || new Date().getUTCFullYear();
 
-    const startDate = new Date(y, m - 1, 1);
-    const endDate = new Date(y, m, 0, 23, 59, 59);
+    const { startDate, endDate } = getMonthRangeUtc(y, m);
 
     // Get all employees
     let employeeQuery = {};
@@ -109,14 +108,12 @@ exports.submitTimesheet = async (req, res) => {
     const { date, workingHours } = req.body;
     const employeeId = req.user.employeeId;
 
-    // Check if date is a holiday
-    const entryDate = new Date(date);
-    entryDate.setHours(0, 0, 0, 0);
+    const { noonUtc, dayStartUtc, dayEndUtc } = parseCalendarDate(date);
 
     const isHoliday = await Holiday.findOne({
       date: {
-        $gte: entryDate,
-        $lt: new Date(entryDate.getTime() + 24 * 60 * 60 * 1000)
+        $gte: dayStartUtc,
+        $lt: dayEndUtc
       }
     });
 
@@ -128,22 +125,23 @@ exports.submitTimesheet = async (req, res) => {
     const existingEntry = await TimesheetEntry.findOne({
       employeeId,
       date: {
-        $gte: entryDate,
-        $lt: new Date(entryDate.getTime() + 24 * 60 * 60 * 1000)
+        $gte: dayStartUtc,
+        $lt: dayEndUtc
       }
     });
 
     if (existingEntry) {
-      // Update existing entry
+      // Update existing entry (normalize date to noon UTC as well)
+      existingEntry.date = noonUtc;
       existingEntry.workingHours = workingHours;
       await existingEntry.save();
       return res.json(existingEntry);
     }
 
-    // Create new entry
+    // Create new entry at noon UTC
     const entry = await TimesheetEntry.create({
       employeeId,
-      date: entryDate,
+      date: noonUtc,
       workingHours
     });
 
@@ -214,15 +212,14 @@ exports.uploadFile = async (req, res) => {
       return res.status(400).json({ message: 'No file uploaded' });
     }
 
-    const entryDate = new Date(date);
-    entryDate.setHours(0, 0, 0, 0);
+    const { noonUtc, dayStartUtc, dayEndUtc } = parseCalendarDate(date);
 
     // Find or create entry for this date
     let entry = await TimesheetEntry.findOne({
       employeeId,
       date: {
-        $gte: entryDate,
-        $lt: new Date(entryDate.getTime() + 24 * 60 * 60 * 1000)
+        $gte: dayStartUtc,
+        $lt: dayEndUtc
       }
     });
 
@@ -230,6 +227,7 @@ exports.uploadFile = async (req, res) => {
 
     if (entry) {
       const previousUrl = entry.fileUrl;
+      entry.date = noonUtc;
       entry.fileUrl = storedUrl;
       entry.fileName = req.file.originalname;
       entry.fileType = req.file.mimetype;
@@ -240,7 +238,7 @@ exports.uploadFile = async (req, res) => {
     } else {
       entry = await TimesheetEntry.create({
         employeeId,
-        date: entryDate,
+        date: noonUtc,
         workingHours: 0,
         fileUrl: storedUrl,
         fileName: req.file.originalname,
@@ -280,12 +278,14 @@ exports.getEmployeeStats = async (req, res) => {
     allEntries.forEach(entry => {
       if (entry.workingHours <= 0) return;
       const d = new Date(entry.date);
-      const key = `${d.getFullYear()}-${d.getMonth() + 1}`;
+      const y = d.getUTCFullYear();
+      const m = d.getUTCMonth() + 1;
+      const key = `${y}-${m}`;
       monthlyMap[key] = (monthlyMap[key] || 0) + entry.workingHours;
       
       // For current year trend chart
-      if (d.getFullYear() === currentYear) {
-        yearMonthlyTrendMap[d.getMonth() + 1] += entry.workingHours;
+      if (y === currentYear) {
+        yearMonthlyTrendMap[m] += entry.workingHours;
       }
     });
 
@@ -312,7 +312,7 @@ exports.getEmployeeStats = async (req, res) => {
     // 4. Day of Week Analysis
     const dayOfWeekMap = { 0:0, 1:0, 2:0, 3:0, 4:0, 5:0, 6:0 }; // 0=Sun, 1=Mon...
     allEntries.forEach(entry => {
-      const day = new Date(entry.date).getDay();
+      const day = new Date(entry.date).getUTCDay();
       dayOfWeekMap[day] += entry.workingHours;
     });
     

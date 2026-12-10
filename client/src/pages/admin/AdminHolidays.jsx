@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { holidayAPI } from '../../services/api';
 import { toast } from 'react-toastify';
 import { HiOutlineTrash } from 'react-icons/hi';
+import { parseCalendarDateLocal, formatCalendarDate } from '../../utils/dateUtils';
 
 export default function AdminHolidays() {
   const [month, setMonth] = useState(new Date().getMonth() + 1);
@@ -62,7 +63,7 @@ export default function AdminHolidays() {
   for (let i = 0; i < firstDay; i++) calDays.push(null);
   for (let d = 1; d <= daysInMonth; d++) calDays.push(d);
 
-  const holidayDates = holidays.map(h => new Date(h.date).getDate());
+  const holidayDates = holidays.map(h => parseCalendarDateLocal(h.date).getDate());
   const today = new Date();
   const isToday = (d) => d === today.getDate() && month === today.getMonth() + 1 && year === today.getFullYear();
 
@@ -101,7 +102,7 @@ export default function AdminHolidays() {
               <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8, color: 'var(--text-muted)' }}>Marked Holidays</div>
               {holidays.map(h => (
                 <div key={h._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid rgba(51,65,85,0.3)' }}>
-                  <span style={{ fontSize: 13 }}>{new Date(h.date).toLocaleDateString()} — {h.description}</span>
+                  <span style={{ fontSize: 13 }}>{formatCalendarDate(h.date)} — {h.description}</span>
                   <button className="btn-icon" style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', width: 28, height: 28 }} onClick={() => handleDeleteHoliday(h._id)}><HiOutlineTrash size={14} /></button>
                 </div>
               ))}

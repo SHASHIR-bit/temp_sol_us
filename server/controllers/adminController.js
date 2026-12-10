@@ -2,6 +2,7 @@ const Admin = require('../models/Admin');
 const Employee = require('../models/Employee');
 const TimesheetEntry = require('../models/TimesheetEntry');
 const { resolveFileUrl } = require('../config/supabaseStorage');
+const { getMonthRangeUtc } = require('../utils/dateUtils');
 
 exports.createAdmin = async (req, res) => {
   try {
@@ -55,8 +56,8 @@ exports.getDashboardStats = async (req, res) => {
     allEntries.forEach(entry => {
       // Monthly Trend for the company
       const d = new Date(entry.date);
-      if (d.getFullYear() === currentYear) {
-        yearMonthlyTrendMap[d.getMonth() + 1] += entry.workingHours;
+      if (d.getUTCFullYear() === currentYear) {
+        yearMonthlyTrendMap[d.getUTCMonth() + 1] += entry.workingHours;
       }
 
       // Leaderboard mapping
@@ -93,10 +94,9 @@ exports.getReports = async (req, res) => {
     const { employeeId, month, year } = req.query;
     if (!employeeId) return res.status(400).json({ message: 'Employee ID is required' });
 
-    const m = parseInt(month) || new Date().getMonth() + 1;
-    const y = parseInt(year) || new Date().getFullYear();
-    const startDate = new Date(y, m - 1, 1);
-    const endDate = new Date(y, m, 0, 23, 59, 59);
+    const m = parseInt(month) || new Date().getUTCMonth() + 1;
+    const y = parseInt(year) || new Date().getUTCFullYear();
+    const { startDate, endDate } = getMonthRangeUtc(y, m);
 
     const employee = await Employee.findOne({ employeeId }).select('-password');
     if (!employee) return res.status(404).json({ message: 'Employee not found' });

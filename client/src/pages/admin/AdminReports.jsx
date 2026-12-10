@@ -3,6 +3,7 @@ import { adminAPI, employeeAPI } from '../../services/api';
 import { HiOutlineDownload } from 'react-icons/hi';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
+import { formatCalendarDate } from '../../utils/dateUtils';
 
 const API_ORIGIN = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '' : 'http://localhost:5000/api')).replace(/\/api\/?$/, '');
 const resolveFileHref = (url) => {
@@ -35,7 +36,7 @@ export default function AdminReports() {
   const getReportRows = () => {
     if (!report?.entries) return [];
     return report.entries.map(e => ({
-      Date: new Date(e.date).toLocaleDateString(),
+      Date: formatCalendarDate(e.date),
       'Working Hours': e.workingHours,
       File: e.fileName || '-'
     }));
@@ -167,7 +168,7 @@ export default function AdminReports() {
               <tbody>
                 {report.entries?.map(entry => (
                   <tr key={entry._id}>
-                    <td>{new Date(entry.date).toLocaleDateString()}</td>
+                    <td>{formatCalendarDate(entry.date)}</td>
                     <td>
                       <span style={{ fontWeight: 600, color: 'var(--success)' }}>
                         {entry.workingHours} hrs

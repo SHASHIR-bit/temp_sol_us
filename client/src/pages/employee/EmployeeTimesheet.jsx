@@ -5,6 +5,7 @@ import 'react-big-calendar/lib/css/react-big-calendar.css';
 import { timesheetAPI, holidayAPI } from '../../services/api';
 import { toast } from 'react-toastify';
 import { HiOutlineClock, HiOutlineCalendar, HiOutlineUpload } from 'react-icons/hi';
+import { parseCalendarDateLocal } from '../../utils/dateUtils';
 
 const localizer = momentLocalizer(moment);
 
@@ -75,15 +76,15 @@ export default function EmployeeTimesheet() {
   const calendarEvents = [
     ...entries.map(e => ({
       title: `${e.workingHours} hrs`,
-      start: new Date(e.date),
-      end: new Date(e.date),
+      start: parseCalendarDateLocal(e.date),
+      end: parseCalendarDateLocal(e.date),
       allDay: true,
       resource: 'entry'
     })),
     ...holidays.map(h => ({
       title: `🏖 ${h.description}`,
-      start: new Date(h.date),
-      end: new Date(h.date),
+      start: parseCalendarDateLocal(h.date),
+      end: parseCalendarDateLocal(h.date),
       allDay: true,
       resource: 'holiday'
     }))
@@ -116,8 +117,8 @@ export default function EmployeeTimesheet() {
   };
 
   const stats = entries.length > 0 ? {
-    start: entries.reduce((min, e) => new Date(e.date) < min ? new Date(e.date) : min, new Date(entries[0].date)),
-    end: entries.reduce((max, e) => new Date(e.date) > max ? new Date(e.date) : max, new Date(entries[0].date))
+    start: entries.reduce((min, e) => { const d = parseCalendarDateLocal(e.date); return d < min ? d : min; }, parseCalendarDateLocal(entries[0].date)),
+    end: entries.reduce((max, e) => { const d = parseCalendarDateLocal(e.date); return d > max ? d : max; }, parseCalendarDateLocal(entries[0].date))
   } : null;
 
   return (

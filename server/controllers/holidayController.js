@@ -1,13 +1,13 @@
 const Holiday = require('../models/Holiday');
 const MonthlyWorkingHours = require('../models/MonthlyWorkingHours');
+const { parseCalendarDate, getMonthRangeUtc } = require('../utils/dateUtils');
 
 exports.getHolidays = async (req, res) => {
   try {
     const { month, year } = req.query;
     let query = {};
     if (month && year) {
-      const startDate = new Date(year, month - 1, 1);
-      const endDate = new Date(year, month, 0, 23, 59, 59);
+      const { startDate, endDate } = getMonthRangeUtc(year, month);
       query.date = { $gte: startDate, $lte: endDate };
     }
     const holidays = await Holiday.find(query).sort({ date: 1 });
@@ -20,13 +20,12 @@ exports.getHolidays = async (req, res) => {
 exports.addHoliday = async (req, res) => {
   try {
     const { date, description } = req.body;
-    const holidayDate = new Date(date);
-    holidayDate.setHours(0, 0, 0, 0);
+    const { noonUtc, dayStartUtc, dayEndUtc } = parseCalendarDate(date);
     const existing = await Holiday.findOne({
-      date: { $gte: holidayDate, $lt: new Date(holidayDate.getTime() + 86400000) }
+      date: { $gte: dayStartUtc, $lt: dayEndUtc }
     });
     if (existing) return res.status(400).json({ message: 'Holiday already exists for this date' });
-    const holiday = await Holiday.create({ date: holidayDate, description: description || 'Holiday' });
+    const holiday = await Holiday.create({ date: noonUtc, description: description || 'Holiday' });
     res.status(201).json(holiday);
   } catch (error) {
     res.status(500).json({ message: 'Server error' });
