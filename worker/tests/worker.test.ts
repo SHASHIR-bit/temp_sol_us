@@ -231,7 +231,23 @@ describe('Solvency Cloudflare Worker Full-Stack Suite (D1 + R2 + Static Assets)'
     expect(inbox.unreadCount).toBe(1);
     expect(inbox.messages[0].id).toBe(msgCreated.id);
 
-    // 10. Careers job creation + public apply with PDF resume stored in R2
+    // 10b. Admin multi-day holiday range marks consecutive dates and skips weekends when requested
+    const holRangeRes = await SELF.fetch('https://example.com/api/holidays', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminAuth.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        date: '2026-12-24',
+        endDate: '2026-12-27',
+        description: 'Holiday Break',
+        skipWeekends: true
+      })
+    });
+    expect(holRangeRes.status).toBe(201);
+    const holRangeBody = (await holRangeRes.json()) as { count: number; skippedWeekends: number };
+    expect(holRangeBody.count).toBe(2);
+    expect(holRangeBody.skippedWeekends).toBe(2);
+
+    // 11. Careers job creation + public apply with PDF resume stored in R2
     const jobCreateRes = await SELF.fetch('https://example.com/api/careers/jobs', {
       method: 'POST',
       headers: { Authorization: `Bearer ${adminAuth.token}`, 'Content-Type': 'application/json' },

@@ -3,7 +3,12 @@ import type { AppHonoEnv } from '../types';
 import { adminOnly, protect } from '../middleware/auth';
 import { mapHoliday, mapMonthlyWorkingHours } from '../db/mappers';
 import { newId } from '../utils/crypto';
-import { getMonthRangeUtcIso, parseCalendarDate, ValidationError } from '../utils/dateUtils';
+import {
+  eachUtcDay,
+  getMonthRangeUtcIso,
+  parseCalendarRange,
+  ValidationError
+} from '../utils/dateUtils';
 
 const holidayRoutes = new Hono<AppHonoEnv>();
 
@@ -32,32 +37,97 @@ holidayRoutes.get('/', protect, async (c) => {
 
 holidayRoutes.post('/', protect, adminOnly, async (c) => {
   try {
-    const body = await c.req.json<{ date?: string; description?: string }>();
+    const body = await c.req.json<{
+      date?: string;
+      endDate?: string;
+      description?: string;
+      skipWeekends?: boolean | string;
+    }>();
     if (!body?.date) return c.json({ message: 'Holiday date is required' }, 400);
 
-    const { noonUtcIso, dayStartUtcIso, dayEndUtcIso } = parseCalendarDate(body.date);
-    const existing = await c.env.DB.prepare('SELECT id FROM holidays WHERE date >= ? AND date < ? LIMIT 1')
-      .bind(dayStartUtcIso, dayEndUtcIso)
-      .first();
+    const range = parseCalendarRange(body.date, body.endDate, 62);
+    const description = body.description ? String(body.description).trim() || 'Holiday' : 'Holiday';
+    const shouldSkipWeekends = body.skipWeekends === true || body.skipWeekends === 'true';
+    const nowIso = new Date().toISOString();
 
-    if (existing) {
-      return c.json({ message: 'Holiday already exists for this date' }, 400);
+    if (!range.isMultiDay) {
+      const { noonUtcIso, dayStartUtcIso, dayEndUtcIso } = range.from;
+      const existing = await c.env.DB.prepare('SELECT id FROM holidays WHERE date >= ? AND date < ? LIMIT 1')
+        .bind(dayStartUtcIso, dayEndUtcIso)
+        .first();
+
+      if (existing) {
+        return c.json({ message: 'Holiday already exists for this date' }, 400);
+      }
+
+      const id = newId();
+      await c.env.DB.prepare(
+        'INSERT INTO holidays (id, date, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
+      )
+        .bind(id, noonUtcIso, description, nowIso, nowIso)
+        .run();
+
+      const created = await c.env.DB.prepare('SELECT * FROM holidays WHERE id = ? LIMIT 1')
+        .bind(id)
+        .first<Record<string, unknown>>();
+      return c.json(mapHoliday(created!), 201);
     }
 
-    const id = newId();
-    const nowIso = new Date().toISOString();
-    const description = body.description ? String(body.description) : 'Holiday';
+    const existingRes = await c.env.DB.prepare('SELECT date FROM holidays WHERE date >= ? AND date <= ?')
+      .bind(range.rangeStartUtcIso, range.rangeEndUtcIso)
+      .all<Record<string, unknown>>();
 
-    await c.env.DB.prepare(
-      'INSERT INTO holidays (id, date, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
-    )
-      .bind(id, noonUtcIso, description, nowIso, nowIso)
-      .run();
+    const existingDates = new Set(
+      (existingRes.results || []).map((row) => {
+        const d = new Date(String(row.date));
+        return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+      })
+    );
 
-    const created = await c.env.DB.prepare('SELECT * FROM holidays WHERE id = ? LIMIT 1')
-      .bind(id)
-      .first<Record<string, unknown>>();
-    return c.json(mapHoliday(created!), 201);
+    const days = eachUtcDay(range.from, range.to);
+    const datesToInsert = [];
+    let skippedExisting = 0;
+    let skippedWeekends = 0;
+
+    for (const day of days) {
+      if (existingDates.has(day.isoDate)) {
+        skippedExisting += 1;
+        continue;
+      }
+      if (shouldSkipWeekends && (day.utcDay === 0 || day.utcDay === 6)) {
+        skippedWeekends += 1;
+        continue;
+      }
+      datesToInsert.push(day);
+    }
+
+    if (datesToInsert.length === 0) {
+      return c.json(
+        { message: 'No eligible new dates in selected range (already marked as holidays or excluded weekends).' },
+        400
+      );
+    }
+
+    const createdIds: string[] = [];
+    for (const day of datesToInsert) {
+      const id = newId();
+      createdIds.push(id);
+      await c.env.DB.prepare(
+        'INSERT INTO holidays (id, date, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
+      )
+        .bind(id, day.noonUtcIso, description, nowIso, nowIso)
+        .run();
+    }
+
+    return c.json(
+      {
+        message: `Marked ${createdIds.length} holiday day(s) cleanly`,
+        count: createdIds.length,
+        skippedExisting,
+        skippedWeekends
+      },
+      201
+    );
   } catch (err) {
     if (err instanceof ValidationError) {
       return c.json({ message: err.message }, 400);

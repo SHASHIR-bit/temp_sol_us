@@ -14,19 +14,15 @@ import {
   toIsoDateString,
   getInclusiveDayCount,
   formatRangeLabel,
-  formatShortDate
+  formatShortDate,
+  getDurationBadgeText,
+  resolveCalendarSlotRange,
+  computePresetDateRange,
+  getRangeDayProps
 } from '../../utils/dateUtils';
 
 const localizer = momentLocalizer(moment);
 const MAX_REPORT_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
-
-function getDurationBadgeText(dayCount) {
-  if (dayCount <= 1) return 'Daily';
-  if (dayCount === 5) return 'Work Week · 5d';
-  if (dayCount === 7) return 'Weekly · 7d';
-  if (dayCount >= 28 && dayCount <= 31) return `Monthly · ${dayCount}d`;
-  return `Range · ${dayCount}d`;
-}
 
 function AppleCalendarEvent({ event }) {
   if (event.resource === 'range-report') {
@@ -142,42 +138,11 @@ export default function EmployeeTimesheet() {
   }, [fromDate, toDate, selectedDayCount, holidayIsoSet, skipWeekends]);
 
   const applyPreset = (preset) => {
-    const anchor = parseCalendarDateLocal(fromDate || currentDate);
+    const { fromDate: nextFrom, toDate: nextTo, focusDate } = computePresetDateRange(preset, fromDate, currentDate);
     setActivePreset(preset);
-
-    if (preset === 'day') {
-      const iso = toIsoDateString(anchor);
-      setFromDate(iso);
-      setToDate(iso);
-      return;
-    }
-
-    if (preset === 'workweek') {
-      const dow = anchor.getDay();
-      const diffToMon = dow === 0 ? -6 : 1 - dow;
-      const mon = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + diffToMon);
-      const fri = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 4);
-      setFromDate(toIsoDateString(mon));
-      setToDate(toIsoDateString(fri));
-      setCurrentDate(mon);
-      return;
-    }
-
-    if (preset === 'week') {
-      const sun = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - anchor.getDay());
-      const sat = new Date(sun.getFullYear(), sun.getMonth(), sun.getDate() + 6);
-      setFromDate(toIsoDateString(sun));
-      setToDate(toIsoDateString(sat));
-      setCurrentDate(sun);
-      return;
-    }
-
-    if (preset === 'month') {
-      const firstOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
-      const lastOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
-      setFromDate(toIsoDateString(firstOfMonth));
-      setToDate(toIsoDateString(lastOfMonth));
-    }
+    setFromDate(nextFrom);
+    setToDate(nextTo);
+    if (focusDate) setCurrentDate(focusDate);
   };
 
   const handleManualFromChange = (val) => {
@@ -199,30 +164,11 @@ export default function EmployeeTimesheet() {
     }
   };
 
-  const handleSelectSlot = ({ slots, start, end }) => {
-    let rangeStart;
-    let rangeEnd;
-    if (Array.isArray(slots) && slots.length > 0) {
-      rangeStart = new Date(slots[0].getFullYear(), slots[0].getMonth(), slots[0].getDate());
-      const last = slots[slots.length - 1];
-      rangeEnd = new Date(last.getFullYear(), last.getMonth(), last.getDate());
-    } else {
-      rangeStart = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-      const rawEnd = new Date(end.getFullYear(), end.getMonth(), end.getDate());
-      rangeEnd = rawEnd > rangeStart
-        ? new Date(rawEnd.getFullYear(), rawEnd.getMonth(), rawEnd.getDate() - 1)
-        : rangeStart;
-    }
-
-    if (rangeEnd < rangeStart) {
-      [rangeStart, rangeEnd] = [rangeEnd, rangeStart];
-    }
-
-    const startIso = toIsoDateString(rangeStart);
-    const endIso = toIsoDateString(rangeEnd);
+  const handleSelectSlot = (slotInfo) => {
+    const { fromDate: startIso, toDate: endIso, isMultiDay: nextMulti } = resolveCalendarSlotRange(slotInfo);
     setFromDate(startIso);
     setToDate(endIso);
-    setActivePreset(startIso === endIso ? 'day' : 'custom');
+    setActivePreset(nextMulti ? 'custom' : 'day');
   };
 
   const handleSubmitHours = async (e) => {
@@ -408,17 +354,7 @@ export default function EmployeeTimesheet() {
     };
   };
 
-  const dayPropGetter = (date) => {
-    const iso = toIsoDateString(date);
-    if (!fromDate || !toDate) return {};
-    if (iso === fromDate || iso === toDate) {
-      return { className: 'rbc-range-edge' };
-    }
-    if (iso > fromDate && iso < toDate) {
-      return { className: 'rbc-range-selected' };
-    }
-    return {};
-  };
+  const dayPropGetter = (date) => getRangeDayProps(date, fromDate, toDate);
 
   const uploadedReports = useMemo(() => {
     return entries.filter((e) => Boolean(e.fileName) || Boolean(e.endDate));
