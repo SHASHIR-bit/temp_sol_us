@@ -19,7 +19,7 @@
 **/dist-ssr/
 **/.wrangler/
 
-# Local runtime data & uploads (stored in Supabase in cloud)
+# Local runtime data & uploads (production runs on Cloudflare D1 & R2)
 server/data/
 server/uploads/
 

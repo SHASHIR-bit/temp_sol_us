@@ -6,7 +6,7 @@ const path = require('path');
 const fs = require('fs');
 require('dotenv').config();
 
-const supabaseDb = require('./config/supabaseDb');
+const localDb = require('./config/localDb');
 
 // Import routes
 const authRoutes = require('./routes/auth');
@@ -19,8 +19,8 @@ const messagesRoutes = require('./routes/messages');
 
 const app = express();
 
-// Initialize Supabase database (with localDb fallback if SUPABASE_SECRET_KEY is not set yet)
-supabaseDb.init();
+// Initialize local JSON database fallback (server/data/db.json)
+localDb.init();
 
 // Middleware
 app.use(helmet({

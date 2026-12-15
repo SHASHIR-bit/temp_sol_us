@@ -209,7 +209,7 @@ export default function AdminPlatformSettings() {
                   </span>
                 </div>
                 <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-                  Stores uploaded report files in Supabase Storage so Admins can download them in Admin → Reports.
+                  Stores uploaded report files in Cloudflare R2 and indexes records in D1 so Admins can download them in Admin → Reports.
                 </p>
               </div>
             </div>
@@ -240,7 +240,7 @@ export default function AdminPlatformSettings() {
               padding: '5px 12px', borderRadius: 999, fontSize: 12, fontWeight: 600,
               background: 'rgba(217,119,6,0.12)', color: 'var(--warning)'
             }}>
-              <HiOutlineExclamationCircle size={16} /> Add RESEND_API_KEY or BREVO_API_KEY in server env
+              <HiOutlineExclamationCircle size={16} /> Configure GoDaddy SMTP secrets (EMAIL_USER / EMAIL_PASS) or Resend / Brevo keys in Worker secrets
             </span>
           )}
         </div>

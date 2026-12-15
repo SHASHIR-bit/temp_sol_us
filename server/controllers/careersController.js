@@ -1,6 +1,6 @@
 const JobPosting = require('../models/JobPosting');
 const JobApplication = require('../models/JobApplication');
-const { uploadToStorage, resolveFileUrl, deleteFromStorage } = require('../config/supabaseStorage');
+const { uploadToStorage, resolveFileUrl, deleteFromStorage } = require('../config/localStorage');
 
 // ==========================================
 // PUBLIC ENDPOINTS

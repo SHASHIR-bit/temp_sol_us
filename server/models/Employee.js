@@ -1,2 +1,2 @@
-const supabaseDb = require('../config/supabaseDb');
-module.exports = supabaseDb.getModel('Employee');
+const localDb = require('../config/localDb');
+module.exports = localDb.getModel('Employee');

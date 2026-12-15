@@ -1,6 +1,6 @@
 const Employee = require('../models/Employee');
 const TimesheetEntry = require('../models/TimesheetEntry');
-const { deleteFromStorage } = require('../config/supabaseStorage');
+const { deleteFromStorage } = require('../config/localStorage');
 const { sendEmployeeCredentialsEmail, resolvePortalBaseUrl } = require('../utils/emailService');
 const { getPlatformSettings } = require('../utils/platformSettingsHelper');
 

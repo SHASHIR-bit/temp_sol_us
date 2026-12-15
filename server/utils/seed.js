@@ -1,11 +1,11 @@
 require('dotenv').config();
-const supabaseDb = require('../config/supabaseDb');
+const localDb = require('../config/localDb');
 const Admin = require('../models/Admin');
 const Employee = require('../models/Employee');
 
 const seedDB = async () => {
   try {
-    supabaseDb.init();
+    localDb.init();
 
     const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
     const adminPassword = process.env.SEED_ADMIN_PASSWORD?.trim();

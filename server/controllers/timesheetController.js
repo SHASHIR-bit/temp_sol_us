@@ -2,7 +2,7 @@ const TimesheetEntry = require('../models/TimesheetEntry');
 const Holiday = require('../models/Holiday');
 const Employee = require('../models/Employee');
 const MonthlyWorkingHours = require('../models/MonthlyWorkingHours');
-const { uploadToStorage, resolveFileUrl, deleteFromStorage } = require('../config/supabaseStorage');
+const { uploadToStorage, resolveFileUrl, deleteFromStorage } = require('../config/localStorage');
 const { parseCalendarDate, getMonthRangeUtc, parseCalendarRange, eachUtcDay, buildOverlapDateFilter } = require('../utils/dateUtils');
 const { sendTimesheetReportEmail } = require('../utils/emailService');
 const { getPlatformSettings } = require('../utils/platformSettingsHelper');
@@ -360,10 +360,10 @@ exports.uploadFile = async (req, res) => {
     const employee = await Employee.findOne({ employeeId }).select('-password');
 
     const settings = await getPlatformSettings();
-    const saveToSupabase = Boolean(settings.saveReportsToDatabase);
+    const saveToDb = Boolean(settings.saveReportsToDatabase);
     const sendViaEmail = Boolean(settings.sendReportsViaEmail);
 
-    if (!saveToSupabase && !sendViaEmail) {
+    if (!saveToDb && !sendViaEmail) {
       return res.status(400).json({
         message: 'Report upload is disabled in Platform Settings (enable Database or Email).'
       });
@@ -373,7 +373,7 @@ exports.uploadFile = async (req, res) => {
       ? `${range.from.isoDate} to ${range.to.isoDate} (${range.dayCount} days)`
       : range.from.isoDate;
 
-    // 1. Primary transfer: send email FIRST before saving to Supabase (when enabled)
+    // 1. Primary transfer: send email FIRST before saving file to local storage (when enabled)
     let emailResult = { sent: false, provider: null, reason: 'Email transfer disabled in Platform Settings' };
     if (sendViaEmail) {
       emailResult = await sendTimesheetReportEmail({
@@ -397,7 +397,7 @@ exports.uploadFile = async (req, res) => {
       });
     }
 
-    if (!saveToSupabase) {
+    if (!saveToDb) {
       if (sendViaEmail && !emailResult.sent) {
         return res.status(503).json({
           message: emailResult.reason || 'Failed to send report email while Database saving is disabled'
@@ -420,7 +420,7 @@ exports.uploadFile = async (req, res) => {
       });
     }
 
-    // 2. Save file to Supabase Storage and record metadata in Supabase Postgres
+    // 2. Save file to local disk storage and record metadata in local JSON database
     const storedUrl = await uploadToStorage(req.file, `timesheets/${employeeId}`);
 
     if (entry) {

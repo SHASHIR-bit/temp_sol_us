@@ -1,72 +1,82 @@
-# Solvency Inc. — Full-Stack Web Platform
+# Solvency Inc. — Full-Stack Cloudflare Platform
 
-Unified corporate website, employee/admin operations portal, and REST API backend for Solvency, Inc.
+Unified corporate website, employee/admin operations portal, and serverless edge backend for **Solvency, Inc.** — live in production at **https://www.solvency.us**.
+
+## Production Architecture
+
+| Layer | Technology & Role |
+|---|---|
+| **Edge Compute & API** | [Cloudflare Workers](https://workers.cloudflare.com/) + Hono (`worker/`) |
+| **Database** | Cloudflare D1 (`solvency-db`, relational SQLite) with schema migrations in `worker/migrations/` |
+| **Object Storage** | Cloudflare R2 (`solvency-uploads`) served via time-limited HMAC-SHA256 signed `/api/files` links |
+| **Public Website** | React 19 + Vite + Bootstrap 5 (`frontend-website/` served at `/`) |
+| **Operations Portal** | React 19 + Vite + Chart.js + React Big Calendar + SheetJS (`client/` served at `/portal/*`) |
+| **Email Dispatch** | GoDaddy Workspace TLS SMTP (`smtpout.secureserver.net:465` via `cloudflare:sockets`) with Resend/Brevo fallback |
+| **CI/CD** | GitHub Actions (`.github/workflows/deploy-cloudflare.yml`) auto-builds, tests, migrates D1, and deploys on `main` |
 
 ## Project Structure
 
-```
+```text
 .
-├── frontend-website/     # Public corporate website (React + Vite, dev port 3000)
-├── client/               # Employee & Admin operations portal (React + Vite, dev port 5173)
-├── server/               # Express REST API + Supabase/local persistence + email service (port 5000)
-│   ├── config/           # Supabase client, database adapter, storage adapter, local dev fallback
-│   ├── controllers/      # Route handlers (auth, employees, timesheets, holidays, admin, careers, messages)
-│   ├── middleware/       # JWT verification, RBAC guards, Multer memory upload rules
-│   ├── models/           # Domain model bindings
-│   ├── routes/           # Express API route definitions
-│   └── utils/            # Date helpers, email templates, platform settings helper, seed utility
-├── package.json          # Root production build & start scripts
-└── render.yaml           # Render deployment configuration
+├── frontend-website/     # Public corporate website & standalone Job Descriptions (dev :3000)
+├── client/               # Employee & Admin Operations Portal served under /portal/ (dev :5173)
+├── worker/               # Primary Cloudflare Worker API, D1 queries, R2 signed file gateway & SMTP client
+│   ├── migrations/       # D1 SQLite migrations (0001_initial.sql, ...)
+│   ├── scripts/          # Asset bundler (builds frontend-website + client into worker/dist/)
+│   ├── src/              # Hono routes, PBKDF2/JWT auth, D1 mappers, R2 helpers, SMTP client
+│   └── tests/            # Vitest + Miniflare (workerd) full-stack D1/R2 integration tests
+├── server/               # Optional local Express fallback backed by local JSON DB & disk uploads (dev :5000)
+└── .github/workflows/    # GitHub Actions CI/CD pipeline for Cloudflare deployment
 ```
 
-## Tech Stack
+## Local Development
 
-- **Public Website (`frontend-website`):** React 19, Vite, React Router, Axios
-- **Operations Portal (`client`):** React 19, Vite, React Router, Chart.js, React Big Calendar, SheetJS (`xlsx`), Axios
-- **Backend (`server`):** Node.js, Express, JWT (`jsonwebtoken`), `bcryptjs`, Multer, Helmet, CORS, Supabase (`@supabase/supabase-js`), Nodemailer / Resend / Brevo
+### Option 1: Full Cloudflare Edge Runtime (Recommended)
 
-## Local Development Setup
-
-1. **Configure server environment variables:**
+1. **Install dependencies:**
    ```bash
-   cp server/.env.example server/.env
-   ```
-   Update `server/.env` with your `JWT_SECRET` and (optionally) `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, and email provider credentials.
-
-2. **Install dependencies:**
-   ```bash
-   npm --prefix server install
    npm --prefix frontend-website install
    npm --prefix client install
+   npm --prefix worker install
    ```
 
-3. **Seed initial accounts (optional):**
-   Set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` (and optional `SEED_EMPLOYEE_*` values) in `server/.env`, then run:
+2. **Build frontends + Worker & run runtime tests:**
    ```bash
-   npm --prefix server run seed
+   npm --prefix worker run build
+   npm --prefix worker test
    ```
 
-4. **Run all three services locally:**
-   - **Backend API (`:5000`):** `npm --prefix server start` (or `npm --prefix server run dev`)
+3. **Run local Worker (`wrangler dev` with local D1/R2 simulation):**
+   Create `worker/.dev.vars` (never commit secrets) with `JWT_SECRET`, and optionally `EMAIL_USER` / `EMAIL_PASS`:
+   ```bash
+   cd worker
+   npx wrangler d1 migrations apply solvency-db --local
+   npx wrangler dev
+   ```
+
+### Option 2: Split Vite Dev Servers + Local Express Fallback
+
+1. Copy env template (`cp server/.env.example server/.env`) and set `JWT_SECRET` (uses local JSON DB in `server/data/db.json` and disk uploads in `server/uploads/`).
+2. Install dependencies (`npm --prefix server install`) and optionally seed accounts (`npm --prefix server run seed`).
+3. Run services:
+   - **Backend API (`:5000`):** `npm --prefix server run dev`
    - **Public Website (`:3000`):** `npm --prefix frontend-website run dev`
    - **Operations Portal (`:5173`):** `npm --prefix client run dev`
 
-## Production Build & Deployment
+## Production Deployment & Configuration
 
-The root `package.json` and `render.yaml` build both React frontends and serve them from the Express backend (`/` for `frontend-website`, `/portal` for `client`, and `/api` for backend endpoints):
+Pushes to `main` trigger `.github/workflows/deploy-cloudflare.yml`, or deploy manually from `worker/`:
 
 ```bash
-npm run build
-npm start
+npm --prefix worker run build
+npm --prefix worker test
+cd worker && npx wrangler deploy
 ```
 
-### Required Production Environment Variables
+### Cloudflare Worker Bindings & Secrets (`worker/wrangler.jsonc`)
+Non-secret defaults live in `worker/wrangler.jsonc` (`D1 DB`, `R2_BUCKET`, `EMAIL_HOST`, `EMAIL_PORT`, `TIMESHEET_EMAIL_FROM`, `TIMESHEET_EMAIL_TO`, `SAVE_TIMESHEET_FILES_TO_DB`).
 
-Configure these in your hosting environment (never commit secrets):
-- `NODE_ENV=production`
+Sensitive credentials are stored as encrypted Cloudflare Worker Secrets (`npx wrangler secret put <NAME>`):
 - `JWT_SECRET`
-- `SUPABASE_URL`
-- `SUPABASE_SECRET_KEY`
-- `SUPABASE_STORAGE_BUCKET` (defaults to `solvency-uploads`)
-- `RESEND_API_KEY` or `BREVO_API_KEY` (for transactional emails)
-- `TIMESHEET_EMAIL_FROM`, `TIMESHEET_EMAIL_TO`
+- `EMAIL_USER` and `EMAIL_PASS` (GoDaddy SMTP for `timesheets@solvency.us`)
+- *(Optional fallback providers)* `RESEND_API_KEY` or `BREVO_API_KEY`

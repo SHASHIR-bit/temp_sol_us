@@ -1,6 +1,6 @@
 const multer = require('multer');
 
-// Use memory storage so files stream directly to Supabase Storage (no ephemeral disk dependency)
+// Use memory storage so files attach directly to email notifications and stream to storage cleanly
 const storage = multer.memoryStorage();
 
 // File filter - allow all common file types
