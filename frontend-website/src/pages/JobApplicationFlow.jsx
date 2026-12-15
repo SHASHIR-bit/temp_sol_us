@@ -131,8 +131,8 @@ export default function JobApplicationFlow() {
       <PageHeader title={`Apply — ${job.title}`} bgClass="career-bg" />
       <div style={S.body}>
         <div style={S.wrap}>
-          <button style={S.backBtn} onClick={() => navigate('/careers/jobs')}>
-            <HiArrowLeft size={16} /> Back to Open Positions
+          <button style={S.backBtn} onClick={() => navigate(`/careers/jobs/${jobId}`)}>
+            <HiArrowLeft size={16} /> Back to Job Description
           </button>
 
           <div style={S.card}>

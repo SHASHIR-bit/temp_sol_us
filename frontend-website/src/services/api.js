@@ -10,6 +10,7 @@ const api = axios.create({
 // Careers API for public frontend
 export const careersAPI = {
   getPublicJobs: () => api.get('/careers/public'),
+  getPublicJob: (jobId) => api.get(`/careers/public/${jobId}`),
   apply: (formData) => api.post('/careers/apply', formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
   }),

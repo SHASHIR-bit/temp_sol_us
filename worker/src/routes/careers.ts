@@ -21,6 +21,26 @@ careersRoutes.get('/public', async (c) => {
   }
 });
 
+careersRoutes.get('/public/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    const row = await c.env.DB.prepare(
+      'SELECT * FROM job_postings WHERE id = ? AND is_active = 1 LIMIT 1'
+    )
+      .bind(id)
+      .first<Record<string, unknown>>();
+
+    if (!row) {
+      return c.json({ message: 'Job posting not found' }, 404);
+    }
+
+    return c.json(mapJobPosting(row));
+  } catch (err) {
+    console.error(JSON.stringify({ message: 'get public job by id error', error: err instanceof Error ? err.message : String(err) }));
+    return c.json({ message: 'Server error fetching job' }, 500);
+  }
+});
+
 careersRoutes.post('/apply', async (c) => {
   let storedResumeUrl = '';
   try {

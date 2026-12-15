@@ -16,6 +16,19 @@ exports.getPublicJobs = async (req, res) => {
   }
 };
 
+// Get a single active job posting by ID
+exports.getPublicJobById = async (req, res) => {
+  try {
+    const job = await JobPosting.findById(req.params.id);
+    if (!job || !job.isActive) {
+      return res.status(404).json({ message: 'Job posting not found' });
+    }
+    res.json(job);
+  } catch (error) {
+    res.status(500).json({ message: 'Server error fetching job' });
+  }
+};
+
 // Submit a job application
 exports.submitApplication = async (req, res) => {
   let storedResumeUrl = '';

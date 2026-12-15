@@ -6,6 +6,7 @@ import Services from "./pages/Services";
 import Products from "./pages/Products";
 import Careers from "./pages/Careers";
 import JobListings from "./pages/JobListings";
+import JobDetail from "./pages/JobDetail";
 import JobApplicationFlow from "./pages/JobApplicationFlow";
 import Contact from "./pages/Contact";
 
@@ -21,8 +22,9 @@ function App() {
                     <Route path="careers" element={<Careers />} />
                     <Route path="contact" element={<Contact />} />
                 </Route>
-                {/* These pages manage their own Navbar/Footer via PageHeader */}
+                {/* Standalone career directory, isolated job description sheet, and application flow */}
                 <Route path="/careers/jobs" element={<JobListings />} />
+                <Route path="/careers/jobs/:jobId" element={<JobDetail />} />
                 <Route path="/careers/:jobId/apply" element={<JobApplicationFlow />} />
             </Routes>
         </Router>

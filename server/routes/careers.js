@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const { 
   getPublicJobs, 
+  getPublicJobById,
   submitApplication, 
   adminGetJobs, 
   adminCreateJob, 
@@ -13,6 +14,7 @@ const upload = require('../middleware/upload');
 
 // Public routes
 router.get('/public', getPublicJobs);
+router.get('/public/:id', getPublicJobById);
 router.post('/apply', upload.single('resume'), submitApplication);
 
 // Admin routes

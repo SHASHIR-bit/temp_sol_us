@@ -246,6 +246,15 @@ describe('Solvency Cloudflare Worker Full-Stack Suite (D1 + R2 + Static Assets)'
     expect(jobCreateRes.status).toBe(201);
     const job = (await jobCreateRes.json()) as { id: string };
 
+    const singleJobRes = await SELF.fetch(`https://example.com/api/careers/public/${job.id}`);
+    expect(singleJobRes.status).toBe(200);
+    const singleJob = (await singleJobRes.json()) as { id: string; title: string; department: string };
+    expect(singleJob.title).toBe('Snowflake Architect');
+    expect(singleJob.department).toBe('Data & AI');
+
+    const missingJobRes = await SELF.fetch('https://example.com/api/careers/public/nonexistent-job-id');
+    expect(missingJobRes.status).toBe(404);
+
     const applyForm = new FormData();
     applyForm.append('jobId', job.id);
     applyForm.append('firstName', 'Sam');
