@@ -1,0 +1,53 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "solvency-platform",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-14",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    }
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*",
+      "/uploads/*",
+      "/portal",
+      "/portal/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "solvency-db",
+      "database_id": "783ae9a1-f710-4a8e-b86a-f674b668549f",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "R2_BUCKET",
+      "bucket_name": "solvency-uploads"
+    }
+  ],
+  "vars": {
+    "NODE_ENV": "production",
+    "JWT_EXPIRE": "7d",
+    "EMAIL_HOST": "smtpout.secureserver.net",
+    "EMAIL_PORT": "465",
+    "TIMESHEET_EMAIL_FROM": "timesheets@solvency.us",
+    "TIMESHEET_EMAIL_TO": "timesheets@solvency.us",
+    "SAVE_TIMESHEET_FILES_TO_DB": "true"
+  }
+}

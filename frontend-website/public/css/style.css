@@ -1,0 +1,841 @@
+/*** Global Overflow & Box Rhythm ***/
+html,
+body {
+    overflow-x: hidden;
+    scroll-behavior: smooth;
+}
+
+/*** Spinner Start ***/
+#spinner {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .5s ease-out, visibility 0s linear .5s;
+    z-index: 99999;
+}
+
+#spinner.show {
+    transition: opacity .5s ease-out, visibility 0s linear 0s;
+    visibility: visible;
+    opacity: 1;
+}
+/*** Spinner End ***/
+
+.architecture-img {
+    align-items: center;
+    text-align: center;
+    -webkit-box-shadow: 0 28px 16px -26px rgba(0, 0, 0, 0.35);
+    -moz-box-shadow: 0 28px 16px -26px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 28px 16px -26px rgba(0, 0, 0, 0.35);
+}
+
+.architecture-img img {
+    width: 100%;
+    max-width: 960px;
+    height: auto;
+    object-fit: contain;
+    padding-bottom: 24px;
+}
+
+.everify-img {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.everify-img img {
+    max-width: 340px;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+}
+
+/*** Button Start ***/
+.btn {
+    font-weight: 600;
+    transition: .4s;
+}
+
+.btn-square {
+    width: 38px;
+    height: 38px;
+}
+
+.btn-sm-square {
+    width: 32px;
+    height: 32px;
+}
+
+.btn-md-square {
+    width: 46px;
+    height: 46px;
+}
+
+.btn-lg-square {
+    width: 58px;
+    height: 58px;
+}
+
+.btn-square,
+.btn-sm-square,
+.btn-md-square,
+.btn-lg-square {
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: normal;
+}
+
+.back-to-top {
+    position: fixed;
+    width: 46px;
+    height: 46px;
+    right: 24px;
+    bottom: 24px;
+    z-index: 99;
+}
+/*** Button End ***/
+
+/*** Navbar Start ***/
+.bg-nav {
+    background: #021B40;
+}
+
+.navbar {
+    min-height: 76px;
+}
+
+.navbar .navbar-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    text-decoration: none;
+}
+
+.brand-logo-mark {
+    height: 38px;
+    width: auto;
+    object-fit: contain;
+    display: block;
+}
+
+.brand-wordmark {
+    color: #ffffff;
+    font-family: "Saira", sans-serif;
+    font-weight: 700;
+    font-size: 1.35rem;
+    letter-spacing: 0.01em;
+    line-height: 1;
+}
+
+.navbar .navbar-nav {
+    padding: 8px 0;
+    align-items: center;
+}
+
+.navbar .navbar-nav .nav-link {
+    padding: 10px 14px;
+    color: var(--bs-white);
+    font-size: 17px;
+    font-weight: 500;
+    outline: none;
+    z-index: 999;
+    transition: color 0.2s ease;
+}
+
+.navbar .navbar-nav .nav-link:hover,
+.navbar .navbar-nav .nav-link.active {
+    color: #F7931E !important;
+    font-weight: 700;
+}
+
+.navbar .dropdown-toggle::after {
+    border: none;
+    content: "\f107";
+    font-family: "font awesome 5 free";
+    font-weight: 900;
+    vertical-align: middle;
+    margin-left: 8px;
+}
+
+@media (min-width: 992px) {
+    .navbar .nav-item .dropdown-menu {
+        display: block;
+        visibility: hidden;
+        top: 100%;
+        transform: rotateX(-75deg);
+        transform-origin: 0% 0%;
+        transition: .5s;
+        opacity: 0;
+    }
+}
+
+.navbar .nav-item:hover .dropdown-menu {
+    transform: rotateX(0deg);
+    visibility: visible;
+    transition: .5s;
+    opacity: 1;
+}
+
+.emp-login {
+    color: #ffffff;
+    font-weight: 600;
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    padding: 7px 20px !important;
+    transition: all 0.25s ease;
+}
+
+.emp-login:hover {
+    color: #ffffff !important;
+    background-color: #F7931E;
+    border-color: #F7931E;
+}
+/*** Navbar End ***/
+
+/*** Page Header Banners Start ***/
+.page-header {
+    background-size: cover;
+    background-position: center center;
+    background-repeat: no-repeat;
+    min-height: 300px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.aiml {
+    background-image: linear-gradient(rgba(2, 27, 64, 0.68), rgba(2, 27, 64, 0.72)), url(../img/ai.jpg);
+}
+
+.career-bg {
+    background-image: linear-gradient(rgba(2, 27, 64, 0.68), rgba(2, 27, 64, 0.72)), url(../img/carrers.jpg);
+}
+
+.services-bg {
+    background-image: linear-gradient(rgba(2, 27, 64, 0.68), rgba(2, 27, 64, 0.72)), url(../img/services-header.jpg);
+}
+
+.about-bg {
+    background-image: linear-gradient(rgba(2, 27, 64, 0.68), rgba(2, 27, 64, 0.72)), url(../img/about-header.jpg);
+}
+
+.contact-bg {
+    background-image: linear-gradient(rgba(2, 27, 64, 0.68), rgba(2, 27, 64, 0.72)), url(../img/contact-header.jpg);
+}
+
+.snowflake-bg {
+    background-image: linear-gradient(rgba(2, 27, 64, 0.7), rgba(2, 27, 64, 0.75)), url(../img/snowflake-bg.jpg);
+    background-position: center bottom;
+}
+
+.page-header-content {
+    padding-top: 2.5rem;
+    padding-bottom: 3.5rem;
+}
+
+.page-header .display-2 {
+    font-size: clamp(2rem, 4.2vw, 3.5rem);
+    padding-top: 0;
+    margin-bottom: 0;
+}
+
+.page-header .breadcrumb-item + .breadcrumb-item::before {
+    color: var(--bs-white);
+}
+
+.page-header .breadcrumb-item,
+.page-header .breadcrumb-item a {
+    font-size: 16px;
+    color: var(--bs-white);
+}
+
+.snowflake-heading p {
+    color: #29B5E8;
+}
+
+.snowflake-heading {
+    margin-bottom: 10px;
+}
+/*** Page Header Banners End ***/
+
+/*** Hero Showcase Start ***/
+.showcase {
+    width: 100%;
+    height: clamp(380px, 64vh, 540px);
+    position: relative;
+    color: white;
+    text-align: center;
+    overflow: hidden;
+}
+
+.showcase img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center center;
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+}
+
+.showcase .overlay {
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 36, 82, 0.68);
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.showcase .carousel-caption {
+    position: static;
+    padding: 1.5rem 1rem;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.carousel-content h6 {
+    color: #F7931E;
+}
+
+.sub-title span:hover {
+    color: #F7931E;
+    font-weight: bold;
+}
+
+.hero-title:hover {
+    color: #fff;
+    text-shadow: 0 0 5px #03e9f4,
+                0 0 25px #03e9f4,
+                0 0 50px #03e9f4,
+                0 0 100px #03e9f4;
+}
+
+.btn-about {
+    background: #fff;
+    color: #F7931E;
+    border: solid 2px #F7931E;
+    font-weight: bold;
+}
+
+.btn1c:hover,
+.btn1c:active {
+    background-color: #F7931E;
+    color: #ffffff;
+}
+
+@media (max-width: 992px) {
+    .showcase {
+        height: clamp(320px, 52vh, 420px);
+    }
+
+    .title {
+        font-size: 2.5rem;
+    }
+
+    .sub-title {
+        font-size: 1rem;
+    }
+
+    .contact-us a {
+        font-size: 13px;
+    }
+}
+/*** Hero Showcase End ***/
+
+/*** Overlapping Dual-Photo Stack (About / Careers) ***/
+.about-div {
+    position: relative;
+    padding-bottom: 18%;
+}
+
+.about-div img {
+    transition: transform 0.5s ease-in-out;
+    box-shadow: 0 14px 32px rgba(2, 27, 64, 0.14);
+}
+
+.about-div .stack-primary {
+    width: 74%;
+    aspect-ratio: 5 / 4;
+    object-fit: cover;
+    object-position: center 20%;
+    display: block;
+}
+
+.about-div .stack-secondary-wrap {
+    position: absolute;
+    width: 72%;
+    top: 24%;
+    left: 26%;
+}
+
+.about-div .stack-secondary-wrap img {
+    width: 100%;
+    aspect-ratio: 5 / 4;
+    object-fit: cover;
+    object-position: center 20%;
+    display: block;
+    border: 4px solid #ffffff;
+}
+
+.about-div img:hover {
+    transform: scale(1.04);
+}
+
+/* AI Feature Section */
+.about-img {
+    position: relative;
+    overflow: hidden;
+    border-radius: 12px;
+    transition: transform .3s ease-in;
+}
+
+.about-img img {
+    width: 100%;
+    aspect-ratio: 5 / 4;
+    object-fit: cover;
+    object-position: center 20%;
+    display: block;
+    border-radius: 12px;
+}
+
+.about-img:hover {
+    transform: scale(1.03);
+}
+
+.about-img::after {
+    position: absolute;
+    content: "";
+    width: 100%;
+    height: 100%;
+    top: 0;
+    left: 0;
+    background: url(../img/bg-about-img1.png) top left no-repeat;
+    background-size: contain;
+    pointer-events: none;
+}
+
+/*** Industries Grid Start ***/
+.project-img {
+    position: relative;
+    padding: 12px;
+}
+
+.project-img img {
+    width: 100%;
+    aspect-ratio: 11 / 9;
+    object-fit: cover;
+    object-position: center center;
+    display: block;
+}
+
+.project-img::before {
+    content: "";
+    position: absolute;
+    width: 130px;
+    height: 130px;
+    top: 0;
+    left: 0;
+    background: #F7931E;
+    border-radius: 10px;
+    opacity: 1;
+    z-index: -1;
+    transition: .5s;
+}
+
+.project-img::after {
+    content: "";
+    width: 130px;
+    height: 130px;
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    background: var(--bs-primary);
+    border-radius: 10px;
+    opacity: 1;
+    z-index: -1;
+    transition: .5s;
+}
+
+.project-content {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    top: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity .35s ease;
+}
+
+.project-content div {
+    display: inline-block;
+    padding: 16px 22px;
+    background: var(--bs-secondary);
+    border-radius: 10px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+}
+
+.project-item:hover .project-content {
+    opacity: 1;
+}
+
+.project-item:hover .project-img::before,
+.project-item:hover .project-img::after {
+    opacity: 0;
+}
+
+@media (max-width: 768px) {
+    .project-content {
+        opacity: 0.92;
+        align-items: flex-end;
+        padding-bottom: 22px;
+    }
+
+    .project-content div {
+        padding: 10px 16px;
+    }
+}
+/*** Industries Grid End ***/
+
+/*** Exclusive Services Start ***/
+.section-services {
+    font-family: "Inter", sans-serif;
+    background-color: rgba(197, 212, 235, 0.876);
+    color: #202020;
+    padding-top: 64px;
+    padding-bottom: 72px;
+}
+
+.section-services a {
+    text-decoration: none;
+    color: inherit;
+}
+
+.section-services .header-section {
+    margin-bottom: 24px;
+}
+
+.section-services .header-section .title {
+    position: relative;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+    font-weight: 700;
+    font-size: 32px;
+}
+
+.section-services .header-section .title:before {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 50px;
+    height: 3px;
+    background-color: #ff4500;
+    border-radius: 3px;
+}
+
+.section-services .header-section .title:after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(30px);
+    width: 10px;
+    height: 3px;
+    background-color: #504f93;
+    border-radius: 3px;
+}
+
+.section-services .header-section .description {
+    font-size: 15px;
+    color: #282828;
+    text-align: center;
+}
+
+.section-services .single-service {
+    position: relative;
+    margin-top: 24px;
+    background-color: #fff;
+    border-radius: 10px;
+    padding: 32px 26px;
+    overflow: hidden;
+    height: calc(100% - 24px);
+    min-height: 280px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 4px 16px rgba(2, 27, 64, 0.06);
+}
+
+.section-services .single-service .content {
+    position: relative;
+    z-index: 20;
+}
+
+.section-services .single-service .circle-before {
+    position: absolute;
+    top: 0;
+    right: 0;
+    transform: translate(40%, -40%);
+    width: 150px;
+    height: 150px;
+    background-color: rgb(247, 147, 31);
+    border-radius: 50%;
+    opacity: 0.45;
+    z-index: 10;
+    transition: all .55s;
+}
+
+.section-services .single-service:hover .circle-before {
+    width: 100%;
+    height: 100%;
+    transform: none;
+    border: 0;
+    border-radius: 0;
+    opacity: 1;
+}
+
+.section-services .single-service .icon {
+    display: inline-block;
+    margin-bottom: 20px;
+    width: 64px;
+    height: 64px;
+    background-color: rgb(247, 147, 31);
+    border-radius: 8px;
+    line-height: 64px;
+    text-align: center;
+    color: #fff;
+    font-size: 28px;
+    transition: all .3s;
+}
+
+.section-services .single-service:hover .icon {
+    background-color: #fff;
+    color: #F7931E;
+}
+
+.section-services .single-service .title {
+    margin-bottom: 14px;
+    font-weight: 700;
+    font-size: 21px;
+    transition: color .3s;
+}
+
+.section-services .single-service:hover .title {
+    color: #fff;
+}
+
+.section-services .single-service .description {
+    margin-bottom: 0;
+    font-size: 14px;
+    line-height: 1.65;
+    transition: color .3s;
+}
+
+.section-services .single-service:hover .description {
+    color: #fff;
+}
+/*** Exclusive Services End ***/
+
+/*** Clients Marquee Section Start ***/
+.client-section .header-section .title {
+    position: relative;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+    font-weight: 700;
+    font-size: 32px;
+}
+
+.client-section .header-section .title:before {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 50px;
+    height: 3px;
+    background-color: #ff4500;
+    border-radius: 3px;
+}
+
+.client-section .header-section .title:after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(30px);
+    width: 10px;
+    height: 3px;
+    background-color: #504f93;
+    border-radius: 3px;
+}
+/*** Clients Marquee Section End ***/
+
+/*** Branches Cards Start ***/
+.blog-item {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-shadow: 0 6px 20px rgba(2, 27, 64, 0.07);
+}
+
+.blog-item .branch-photo {
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    object-position: center center;
+    display: block;
+}
+
+.blog-item .blog-content {
+    flex: 1;
+}
+
+.branch-badge {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 2;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+/*** Branches Cards End ***/
+
+/*** Flattened Custom Lists & Careers Image Split (valid CSS) ***/
+.aimlkey ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.aimlkey li {
+    line-height: 1.55;
+    text-indent: -30px;
+    padding: 8px 0 8px 30px;
+}
+
+.aimlkey li::before {
+    float: left;
+    display: block;
+    content: '\2605';
+    color: #ffd900;
+    margin: 0 18px 0 0;
+}
+
+.careers-split-img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    object-position: center 20%;
+    border-radius: 16px;
+    box-shadow: 0 12px 32px rgba(2, 27, 64, 0.14);
+}
+/*** Flattened Custom Lists End ***/
+
+/*** Contact Start ***/
+.contact-detail::before {
+    position: absolute;
+    content: "";
+    height: 55%;
+    width: 100%;
+    top: 0;
+    left: 0;
+    background: linear-gradient(rgba(210, 243, 235, 0.95), rgba(230, 250, 245, 0.35)), url(../img/bgcontact.jpg) center center no-repeat;
+    background-size: cover;
+    border-radius: 10px;
+    z-index: -1;
+}
+
+.contact-map {
+    border: 0;
+    background: #1742B6;
+}
+
+.contact-form {
+    background: #1742B6;
+}
+
+.contact-us .h5,
+.contact-us a {
+    font-size: 0.98rem;
+    word-break: break-word;
+}
+/*** Contact End ***/
+
+.apply-now-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: linear-gradient(135deg, #021B40 0%, #1842b6 100%);
+    color: #ffffff;
+    border: none;
+    border-radius: 999px;
+    padding: 11px 24px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(24, 66, 182, 0.24);
+    transition: all 0.25s ease;
+    white-space: nowrap;
+}
+
+.apply-now-btn:hover,
+.apply-now-btn:focus-visible {
+    background: linear-gradient(135deg, #F7931E 0%, #e07c08 100%);
+    color: #ffffff;
+    box-shadow: 0 8px 22px rgba(247, 147, 30, 0.35);
+    transform: translateY(-2px);
+    outline: none;
+}
+
+.apply-now-btn:active {
+    transform: translateY(0);
+}
+
+.apply-now-btn i {
+    transition: transform 0.2s ease;
+}
+
+.apply-now-btn:hover i {
+    transform: translateX(3px);
+}
+/*** Footer Start ***/
+.footer .short-link a,
+.footer .help-link a,
+.footer .contact-link a {
+    transition: .4s;
+    text-decoration: none;
+}
+
+.footer .short-link a:hover,
+.footer .help-link a:hover,
+.footer .contact-link a:hover {
+    letter-spacing: 0.5px;
+    color: #F7931E !important;
+}
+
+.footer .hightech-link a:hover {
+    background: #F7931E;
+    border: 0;
+}
+
+.footer .hightech-link a:hover i {
+    color: #ffffff !important;
+}
+/*** Footer End ***/
