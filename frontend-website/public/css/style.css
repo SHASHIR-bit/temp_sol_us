@@ -104,6 +104,27 @@ body {
     box-shadow: 0 6px 24px rgba(1, 14, 34, 0.28);
 }
 
+.bg-nav-transparent {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    background: transparent !important;
+    border-bottom: none;
+    box-shadow: none;
+}
+
+@media (max-width: 991.98px) {
+    .bg-nav-transparent .navbar-collapse.show,
+    .bg-nav-transparent .navbar-collapse.collapsing {
+        background: rgba(2, 27, 64, 0.94) !important;
+        border-radius: 12px;
+        padding: 10px 16px;
+        margin-bottom: 12px;
+    }
+}
+
 .navbar {
     min-height: 106px;
 }
@@ -414,7 +435,7 @@ body {
 /*** Hero Showcase Start ***/
 .showcase {
     width: 100%;
-    height: clamp(380px, 64vh, 540px);
+    height: clamp(450px, 72vh, 620px);
     position: relative;
     color: white;
     text-align: center;
@@ -447,7 +468,7 @@ body {
 
 .showcase .carousel-caption {
     position: static;
-    padding: 1.5rem 1rem;
+    padding: 5.5rem 1rem 1.5rem;
     width: 100%;
     height: 100%;
     display: flex;
@@ -487,7 +508,11 @@ body {
 
 @media (max-width: 992px) {
     .showcase {
-        height: clamp(320px, 52vh, 420px);
+        height: clamp(390px, 60vh, 480px);
+    }
+
+    .showcase .carousel-caption {
+        padding-top: 4.5rem;
     }
 
     .title {

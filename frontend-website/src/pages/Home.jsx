@@ -52,10 +52,9 @@ export default function Home() {
 
     return (
         <>
-            <Navbar />
-
             {/* Showcase Hero Start */}
             <div className="showcase">
+                <Navbar transparent />
                 <img src="/img/hero-transformed.jpeg" alt="Solvency Inc IT Solutions" />
                 <div className="overlay">
                     <div className="carousel-caption">
