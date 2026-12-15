@@ -100,11 +100,11 @@ describe('Solvency Cloudflare Worker Full-Stack Suite (D1 + R2 + Static Assets)'
     const unauth = await SELF.fetch('https://example.com/api/admin/dashboard-stats');
     expect(unauth.status).toBe(401);
 
-    // 2. Employee & Admin login
+    // 2. Automatic role-detect login without passing role (Employee ID & Admin email)
     const empLoginRes = await SELF.fetch('https://example.com/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'SOL0001', password: 'EmpTestPass!2026', role: 'employee' })
+      body: JSON.stringify({ email: 'SOL0001', password: 'EmpTestPass!2026' })
     });
     expect(empLoginRes.status).toBe(200);
     const empAuth = (await empLoginRes.json()) as { token: string; user: { role: string } };
@@ -113,7 +113,7 @@ describe('Solvency Cloudflare Worker Full-Stack Suite (D1 + R2 + Static Assets)'
     const adminLoginRes = await SELF.fetch('https://example.com/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'admin@solvency.us', password: 'AdminTestPass!2026', role: 'employee' })
+      body: JSON.stringify({ email: 'admin@solvency.us', password: 'AdminTestPass!2026' })
     });
     expect(adminLoginRes.status).toBe(200);
     const adminAuth = (await adminLoginRes.json()) as { token: string; user: { role: string } };

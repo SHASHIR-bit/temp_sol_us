@@ -4,7 +4,6 @@ import { HiOutlineEye, HiOutlineEyeOff, HiOutlineArrowLeft } from 'react-icons/h
 import { useAuth } from '../../contexts/AuthContext';
 
 export default function Login() {
-  const [role, setRole] = useState('employee');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -18,7 +17,7 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      const user = await login(email.trim(), password, role);
+      const user = await login(email.trim(), password);
       navigate(user.role === 'admin' ? '/admin/dashboard' : '/employee/dashboard');
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed');
@@ -42,38 +41,15 @@ export default function Login() {
           <span className="auth-brand-name">Solvency Inc.</span>
         </div>
         <h1>Welcome Back</h1>
-        <p className="subtitle">Sign in to access your operations portal</p>
+        <p className="subtitle">Sign in with your Solvency email or Employee ID</p>
         {error && <div className="login-error">{error}</div>}
         <form onSubmit={handleSubmit}>
-          <div className="input-group">
-            <label>Portal Role</label>
-            <div className="role-switcher" role="tablist" aria-label="Select portal role">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={role === 'employee'}
-                className={`role-switcher-btn ${role === 'employee' ? 'active' : ''}`}
-                onClick={() => setRole('employee')}
-              >
-                Employee
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={role === 'admin'}
-                className={`role-switcher-btn ${role === 'admin' ? 'active' : ''}`}
-                onClick={() => setRole('admin')}
-              >
-                Admin
-              </button>
-            </div>
-          </div>
           <div className="input-group">
             <label>Email or Employee ID</label>
             <input
               type="text"
               autoComplete="username"
-              placeholder={role === 'admin' ? 'admin@solvency.us' : 'name@solvency.us or SOL202512'}
+              placeholder="you@solvency.us or SOL202512"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required

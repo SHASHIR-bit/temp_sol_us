@@ -5,7 +5,6 @@ import { authAPI } from '../../services/api';
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState('employee');
   const [message, setMessage] = useState('');
   const [resetPath, setResetPath] = useState('');
   const [error, setError] = useState('');
@@ -15,7 +14,7 @@ export default function ForgotPassword() {
     e.preventDefault();
     setError(''); setMessage(''); setResetPath(''); setLoading(true);
     try {
-      const res = await authAPI.forgotPassword({ email: email.trim(), role });
+      const res = await authAPI.forgotPassword({ email: email.trim() });
       setMessage(res.data.message);
       if (res.data.resetPath) {
         setResetPath(res.data.resetPath);
@@ -56,29 +55,6 @@ export default function ForgotPassword() {
           </div>
         )}
         <form onSubmit={handleSubmit}>
-          <div className="input-group">
-            <label>Account Type</label>
-            <div className="role-switcher" role="tablist" aria-label="Select account type">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={role === 'employee'}
-                className={`role-switcher-btn ${role === 'employee' ? 'active' : ''}`}
-                onClick={() => setRole('employee')}
-              >
-                Employee
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={role === 'admin'}
-                className={`role-switcher-btn ${role === 'admin' ? 'active' : ''}`}
-                onClick={() => setRole('admin')}
-              >
-                Admin
-              </button>
-            </div>
-          </div>
           <div className="input-group">
             <label>Email</label>
             <input type="email" autoComplete="email" placeholder="Enter your email" value={email} onChange={e => setEmail(e.target.value)} required />

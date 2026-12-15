@@ -22,7 +22,8 @@ export const AuthProvider = ({ children }) => {
   }, [token]);
 
   const login = async (email, password, role) => {
-    const res = await authAPI.login({ email, password, role });
+    const payload = role ? { email, password, role } : { email, password };
+    const res = await authAPI.login(payload);
     localStorage.setItem('token', res.data.token);
     localStorage.setItem('user', JSON.stringify(res.data.user));
     setToken(res.data.token);

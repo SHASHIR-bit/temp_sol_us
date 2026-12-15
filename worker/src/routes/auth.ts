@@ -30,56 +30,56 @@ authRoutes.post('/login', async (c) => {
 
     const lowerInput = String(email).toLowerCase().trim();
     const upperInput = lowerInput.toUpperCase();
-    let actualRole: 'admin' | 'employee' = role === 'admin' ? 'admin' : 'employee';
+    const requestedRole = role === 'admin' || role === 'employee' ? role : null;
 
-    let adminRow: Record<string, unknown> | null = null;
-    let empRow: Record<string, unknown> | null = null;
-
-    if (role === 'admin') {
-      adminRow = await c.env.DB.prepare('SELECT * FROM admins WHERE email = ? LIMIT 1')
-        .bind(lowerInput)
-        .first<Record<string, unknown>>();
-    } else if (role === 'employee') {
-      empRow = await c.env.DB.prepare('SELECT * FROM employees WHERE email = ? OR employee_id = ? LIMIT 1')
-        .bind(lowerInput, upperInput)
-        .first<Record<string, unknown>>();
-    }
-
-    if (!adminRow && !empRow) {
-      adminRow = await c.env.DB.prepare('SELECT * FROM admins WHERE email = ? LIMIT 1')
-        .bind(lowerInput)
-        .first<Record<string, unknown>>();
-      if (adminRow) {
-        actualRole = 'admin';
-      } else {
-        empRow = await c.env.DB.prepare('SELECT * FROM employees WHERE email = ? OR employee_id = ? LIMIT 1')
-          .bind(lowerInput, upperInput)
-          .first<Record<string, unknown>>();
-        if (empRow) {
-          actualRole = 'employee';
-        }
-      }
-    }
+    let adminRow = await c.env.DB.prepare('SELECT * FROM admins WHERE email = ? LIMIT 1')
+      .bind(lowerInput)
+      .first<Record<string, unknown>>();
+    let empRow = await c.env.DB.prepare('SELECT * FROM employees WHERE email = ? OR employee_id = ? LIMIT 1')
+      .bind(lowerInput, upperInput)
+      .first<Record<string, unknown>>();
 
     if (!adminRow && !empRow) {
       return c.json({ message: 'Account not found with this email or ID' }, 404);
     }
 
+    // Order candidate accounts: respect explicit role hint first if provided, otherwise verify across matching records
+    const candidates: Array<{ role: 'admin' | 'employee'; row: Record<string, unknown> }> = [];
+    if (requestedRole === 'employee') {
+      if (empRow) candidates.push({ role: 'employee', row: empRow });
+      if (adminRow) candidates.push({ role: 'admin', row: adminRow });
+    } else {
+      if (adminRow) candidates.push({ role: 'admin', row: adminRow });
+      if (empRow) candidates.push({ role: 'employee', row: empRow });
+    }
+
+    let matchedCandidate: { role: 'admin' | 'employee'; row: Record<string, unknown>; needsRehash: boolean } | null = null;
+    for (const candidate of candidates) {
+      const storedHash = String(candidate.row.password || '');
+      const check = await verifyPassword(String(password), storedHash);
+      if (check.valid) {
+        matchedCandidate = { ...candidate, needsRehash: check.needsRehash };
+        break;
+      }
+    }
+
+    if (!matchedCandidate) {
+      return c.json({ message: 'Invalid credentials. Please verify your password.' }, 401);
+    }
+
+    const actualRole = matchedCandidate.role;
+    adminRow = actualRole === 'admin' ? matchedCandidate.row : null;
+    empRow = actualRole === 'employee' ? matchedCandidate.row : null;
+
     if (actualRole === 'employee' && empRow && String(empRow.status) === 'InActive') {
       return c.json({ message: 'Account is inactive. Contact admin.' }, 403);
     }
 
-    const storedHash = String((adminRow || empRow)?.password || '');
-    const { valid, needsRehash } = await verifyPassword(String(password), storedHash);
-    if (!valid) {
-      return c.json({ message: 'Invalid credentials. Please verify your password.' }, 401);
-    }
-
-    if (needsRehash) {
+    if (matchedCandidate.needsRehash) {
       const upgradedHash = await hashPassword(String(password));
       const nowIso = new Date().toISOString();
       const targetTable = actualRole === 'admin' ? 'admins' : 'employees';
-      const targetId = String((adminRow || empRow)?.id);
+      const targetId = String(matchedCandidate.row.id);
       c.executionCtx.waitUntil(
         c.env.DB.prepare(`UPDATE ${targetTable} SET password = ?, updated_at = ? WHERE id = ?`)
           .bind(upgradedHash, nowIso, targetId)

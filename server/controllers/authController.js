@@ -14,52 +14,48 @@ exports.login = async (req, res) => {
     }
 
     const lowerInput = email.toLowerCase().trim();
-    let user = null;
-    let actualRole = role;
+    const requestedRole = role === 'admin' || role === 'employee' ? role : null;
 
-    // 1. Try specified role first
-    if (role === 'admin') {
-      user = await Admin.findOne({ email: lowerInput });
-    } else if (role === 'employee') {
-      user = await Employee.findOne({
+    const [adminCandidate, empCandidate] = await Promise.all([
+      Admin.findOne({ email: lowerInput }),
+      Employee.findOne({
         $or: [
           { email: lowerInput },
           { employeeId: lowerInput.toUpperCase() }
         ]
-      });
+      })
+    ]);
+
+    if (!adminCandidate && !empCandidate) {
+      return res.status(404).json({ message: 'Account not found with this email or ID' });
     }
 
-    // 2. If not found in selected role, auto-detect across both roles
-    if (!user) {
-      const adminCandidate = await Admin.findOne({ email: lowerInput });
-      if (adminCandidate) {
-        user = adminCandidate;
-        actualRole = 'admin';
-      } else {
-        const empCandidate = await Employee.findOne({
-          $or: [
-            { email: lowerInput },
-            { employeeId: lowerInput.toUpperCase() }
-          ]
-        });
-        if (empCandidate) {
-          user = empCandidate;
-          actualRole = 'employee';
-        }
+    const candidates = [];
+    if (requestedRole === 'employee') {
+      if (empCandidate) candidates.push({ role: 'employee', user: empCandidate });
+      if (adminCandidate) candidates.push({ role: 'admin', user: adminCandidate });
+    } else {
+      if (adminCandidate) candidates.push({ role: 'admin', user: adminCandidate });
+      if (empCandidate) candidates.push({ role: 'employee', user: empCandidate });
+    }
+
+    let user = null;
+    let actualRole = null;
+    for (const candidate of candidates) {
+      const ok = await candidate.user.comparePassword(password);
+      if (ok) {
+        user = candidate.user;
+        actualRole = candidate.role;
+        break;
       }
     }
 
     if (!user) {
-      return res.status(404).json({ message: 'Account not found with this email or ID' });
+      return res.status(401).json({ message: 'Invalid credentials. Please verify your password.' });
     }
 
     if (actualRole === 'employee' && user.status === 'InActive') {
       return res.status(403).json({ message: 'Account is inactive. Contact admin.' });
-    }
-
-    const isMatch = await user.comparePassword(password);
-    if (!isMatch) {
-      return res.status(401).json({ message: 'Invalid credentials. Please verify your password.' });
     }
 
     const tokenPayload = {
