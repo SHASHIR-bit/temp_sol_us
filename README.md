@@ -80,3 +80,25 @@ Sensitive credentials are stored as encrypted Cloudflare Worker Secrets (`npx wr
 - `JWT_SECRET`
 - `EMAIL_USER` and `EMAIL_PASS` (GoDaddy SMTP for `timesheets@solvency.us`)
 - *(Optional fallback providers)* `RESEND_API_KEY` or `BREVO_API_KEY`
+
+## Performance, Capacity & Scaling Limits
+
+The platform runs on Cloudflare's global edge network, separating static brochure delivery from dynamic Worker API and D1/R2 operations (`run_worker_first` in `worker/wrangler.jsonc`).
+
+### Platform Capacity by Tier
+
+| Layer / Traffic Type | Cloudflare **Workers Free (`$0/mo`)** | Cloudflare **Workers Paid (`$5/mo`)** | Architecture Notes |
+| :--- | :--- | :--- | :--- |
+| **Public Website & Assets** (`/`, `/about`, `/services`, `/products`, `/careers`, CSS, JS, images) | **Unlimited** static requests | **Unlimited** static requests | Served straight from Cloudflare Static Assets CDN (zero Worker quota used) |
+| **Dynamic Worker Requests** (`/api/*`, `/uploads/*`, `/portal`, `/portal/*`) | **100,000 requests/day**, `10 ms` CPU time/req, `128 MB` RAM | **10,000,000 requests/mo included** (`+$0.30/M` extra), `30s–5m` CPU | `PBKDF2-SHA256` (`100,000` iterations) runs via WebCrypto BoringSSL (`~0.5 ms` CPU) |
+| **Cloudflare D1 Database Reads** | **5,000,000 rows read/day** (`5 GB` storage) | **25,000,000,000 rows read/mo** (`5 GB` included) | Observed D1 queries average `<1 ms`; single-threaded SQLite caps at `~1,000` `1 ms` QPS |
+| **Cloudflare D1 Database Writes** | **100,000 rows written/day** | **50,000,000 rows written/mo** | Covers multi-day timesheets, applications, and contact messages |
+| **Cloudflare R2 Storage** | **$0 egress**, `10 GB` free allowance | **$0 egress**, pay-as-you-go operations | Files stream cleanly via HMAC-SHA256 signed `/api/files` URLs |
+
+### Known Bottlenecks & Scaling Recommendations
+
+- **Portal Bundle Routing (`run_worker_first`):** `"/portal/*"` currently routes static portal bundles through the Worker script. Adding a negative rule (`"!/portal/assets/*"`) prevents portal JS/CSS downloads from counting against daily Worker invocation caps.
+- **Large File Uploads vs. Isolate RAM:** `worker/src/routes/timesheets.ts` enforces a `10 MB` cap per report file and `worker/src/routes/careers.ts` allows resumes up to `50 MB`. Because Worker isolates have `128 MB` RAM, several concurrent `30–50 MB` resume uploads hitting the same isolate could hit memory limits (typical `1–5 MB` resumes scale cleanly).
+- **GoDaddy SMTP Throughput:** Outbound email notifications (`smtpout.secureserver.net:465`) depend on GoDaddy Workspace relay/hourly sending caps during mass simultaneous timesheet uploads.
+- **Bot / Spam Protection on Public Writes:** Adding **Cloudflare Turnstile** or a Cloudflare **WAF Rate Limiting rule** on `POST /api/messages` and `POST /api/careers/apply` protects Free-tier D1 write and Worker request quotas from automated traffic spikes.
+
