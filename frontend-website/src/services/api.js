@@ -15,4 +15,9 @@ export const careersAPI = {
   }),
 };
 
+// Contact messages API for public frontend
+export const messagesAPI = {
+  send: (data) => api.post('/messages', data),
+};
+
 export default api;

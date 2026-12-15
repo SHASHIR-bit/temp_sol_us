@@ -69,9 +69,14 @@ export default function AdminHolidays() {
 
   return (
     <div>
-      <h1 className="page-title" style={{ marginBottom: 24 }}>Manage Holidays</h1>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Manage Holidays</h1>
+          <p className="page-subtitle">Configure company holidays and monthly working-hour targets.</p>
+        </div>
+      </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, marginBottom: 24 }}>
+      <div className="split-grid-2">
         {/* Calendar */}
         <div className="card">
           <h3 className="card-title" style={{ marginBottom: 16 }}>Holiday Calendar</h3>
@@ -87,8 +92,8 @@ export default function AdminHolidays() {
             {calDays.map((d, i) => (
               <div key={i} style={{
                 padding: '10px 0', fontSize: 14, borderRadius: 'var(--radius-sm)',
-                background: d && isToday(d) ? 'rgba(99,102,241,0.15)' : d && holidayDates.includes(d) ? 'rgba(239,68,68,0.12)' : 'transparent',
-                color: d && holidayDates.includes(d) ? '#f87171' : d && (new Date(year, month - 1, d).getDay() === 0 || new Date(year, month - 1, d).getDay() === 6) ? '#f59e0b' : 'var(--text-secondary)',
+                background: d && isToday(d) ? 'rgba(37,99,235,0.12)' : d && holidayDates.includes(d) ? 'rgba(220,38,38,0.1)' : 'transparent',
+                color: d && holidayDates.includes(d) ? 'var(--danger)' : d && (new Date(year, month - 1, d).getDay() === 0 || new Date(year, month - 1, d).getDay() === 6) ? 'var(--warning)' : 'var(--text-secondary)',
                 fontWeight: d && isToday(d) ? 700 : 400,
                 cursor: d ? 'default' : 'auto'
               }}>
@@ -101,9 +106,9 @@ export default function AdminHolidays() {
             <div style={{ marginTop: 16, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
               <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8, color: 'var(--text-muted)' }}>Marked Holidays</div>
               {holidays.map(h => (
-                <div key={h._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid rgba(51,65,85,0.3)' }}>
+                <div key={h._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 0', borderBottom: '1px solid var(--border-light)' }}>
                   <span style={{ fontSize: 13 }}>{formatCalendarDate(h.date)} — {h.description}</span>
-                  <button className="btn-icon" style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', width: 28, height: 28 }} onClick={() => handleDeleteHoliday(h._id)}><HiOutlineTrash size={14} /></button>
+                  <button className="btn-icon" style={{ background: '#fef2f2', color: 'var(--danger)', borderColor: '#fecaca', width: 28, height: 28 }} onClick={() => handleDeleteHoliday(h._id)}><HiOutlineTrash size={14} /></button>
                 </div>
               ))}
             </div>

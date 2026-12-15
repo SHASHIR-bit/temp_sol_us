@@ -97,7 +97,11 @@ exports.addEmployee = async (req, res) => {
     const employee = await Employee.create({
       employeeId: cleanEmpId,
       email: cleanEmail,
-      password: tempPassword
+      password: tempPassword,
+      role: 'employee',
+      status: 'Active',
+      profileUpdated: false,
+      dateOfJoining: new Date().toISOString()
     });
 
     const employeeData = employee.toObject();
@@ -235,23 +239,7 @@ exports.updateProfile = async (req, res) => {
     const employeeData = employee.toObject();
     delete employeeData.password;
 
-    let emailResult = { sent: false, provider: null, reason: null };
-    if (newTempPassword) {
-      emailResult = await notifyEmployeeCredentials({
-        req,
-        employee,
-        temporaryPassword: newTempPassword,
-        isPasswordReset: true
-      });
-    }
-
-    res.json({
-      ...employeeData,
-      emailAttempted: Boolean(newTempPassword),
-      emailSent: Boolean(emailResult.sent),
-      emailProvider: emailResult.provider || null,
-      emailMessage: emailResult.reason || null
-    });
+    res.json(employeeData);
   } catch (error) {
     console.error('Update profile error:', error);
     res.status(500).json({ message: 'Server error' });

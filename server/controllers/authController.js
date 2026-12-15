@@ -2,7 +2,7 @@ const Admin = require('../models/Admin');
 const Employee = require('../models/Employee');
 const { generateToken } = require('../middleware/auth');
 const crypto = require('crypto');
-const { sendEmail, isEmailProviderConfigured, resolvePortalBaseUrl } = require('../utils/emailService');
+const { sendPasswordResetEmail, isEmailProviderConfigured, resolvePortalBaseUrl } = require('../utils/emailService');
 
 // Login (Admin or Employee)
 exports.login = async (req, res) => {
@@ -140,12 +140,10 @@ exports.forgotPassword = async (req, res) => {
     const resetUrl = `${basePortalOrigin}${resetPath}`;
 
     if (isEmailProviderConfigured()) {
-      await sendEmail({
-        from: process.env.TIMESHEET_EMAIL_FROM || process.env.EMAIL_USER || 'timesheets@solvency.us',
-        to: user.email,
-        subject: 'Reset Your Solvency Portal Password',
-        text: `Reset your Solvency Portal password (valid for 30 minutes): ${resetUrl}`,
-        html: `<p>Click the link below to set your new password (valid for 30 minutes):</p><p><a href="${resetUrl}">${resetUrl}</a></p>`
+      await sendPasswordResetEmail({
+        email: user.email,
+        role: actualRole,
+        resetUrl
       });
 
       return res.json({

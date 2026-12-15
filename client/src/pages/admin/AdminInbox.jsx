@@ -89,7 +89,7 @@ export default function AdminInbox() {
       </div>
 
       {/* Two-panel layout */}
-      <div style={{ display: 'grid', gridTemplateColumns: selected ? '380px 1fr' : '1fr', gap: '20px', alignItems: 'start' }}>
+      <div className={selected ? 'inbox-grid' : ''}>
 
         {/* Message List */}
         <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid var(--border)', overflow: 'hidden' }}>
@@ -159,7 +159,7 @@ export default function AdminInbox() {
 
         {/* Message Detail Panel */}
         {selected && (
-          <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid var(--border)', padding: '32px', position: 'sticky', top: '20px' }}>
+          <div style={{ background: '#fff', borderRadius: '14px', border: '1px solid var(--border)', padding: '24px', position: 'sticky', top: '20px', boxShadow: 'var(--shadow-sm)' }}>
             {/* Sender info */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
               <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: 'linear-gradient(135deg, #6366F1, #8B5CF6)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: '20px', flexShrink: 0 }}>

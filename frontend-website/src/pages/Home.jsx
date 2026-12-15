@@ -1,504 +1,415 @@
-import React from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
+import ContactSection from '../components/ContactSection';
+import DataPipelineGraphic from '../components/DataPipelineGraphic';
+import CapabilityVisual from '../components/CapabilityVisual';
+import { careersAPI } from '../services/api';
+import {
+    CLIENT_LOGOS,
+    HERO_PILLARS,
+    SERVICES,
+    INDUSTRIES,
+    ADDITIONAL_VERTICALS,
+    BRANCHES
+} from '../data/companyInfo';
 
 export default function Home() {
+    const [activePillarIdx, setActivePillarIdx] = useState(0);
+    const [activeServiceIdx, setActiveServiceIdx] = useState(0);
+    const [activeStageIdx, setActiveStageIdx] = useState(0);
+    const [openJobs, setOpenJobs] = useState([]);
+
+    useEffect(() => {
+        let active = true;
+        careersAPI.getPublicJobs()
+            .then((res) => {
+                if (active && Array.isArray(res.data)) {
+                    setOpenJobs(res.data.slice(0, 3));
+                }
+            })
+            .catch(() => {});
+        return () => { active = false; };
+    }, []);
+
+    const pillar = HERO_PILLARS[activePillarIdx];
+    const activeService = SERVICES[activeServiceIdx];
+
     return (
         <>
             <Navbar />
 
-        {/*  Carousel Start  */}
-        <div className="showcase">
-        <img src="img/hero-transformed.jpeg" alt="First slide" />
-                        <div className="carousel-caption overlay ">
-                            <div className="container carousel-content">
-                                
-                                <h6 className=" bestIt h4 animated fadeInUp">Best IT Solutions</h6>
-                                <h1 className="text-white display-1 title hero-title mb-4 animated fadeInRight">Solvency Inc</h1>
-                                <p className="mb-4 text-white fs-5 sub-title animated fadeInDown"><span>Technology</span> | <span>Development</span> |<span> Consulting</span></p>
-                                {/*  <a href="contact.html" className="ms-2"><button type="button" className="px-4 py-sm-3 px-sm-5 btn btn-primary rounded-pill carousel-content-btn2 animated fadeInRight">Contact Us</button></a>  */}
+            {/* 1. Interactive Executive Hero with Dynamic Vector Mesh */}
+            <section className="consult-hero">
+                <div className="consult-hero-grid-bg" />
+                <svg className="kf-hero-mesh" viewBox="0 0 1440 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                    <path d="M -40 520 Q 380 280 760 440 T 1480 180" fill="none" stroke="rgba(96, 165, 250, 0.25)" strokeWidth="1.5" className="kf-flow-line" />
+                    <path d="M 120 690 Q 520 420 960 510 T 1460 320" fill="none" stroke="rgba(251, 191, 36, 0.18)" strokeWidth="1.2" className="kf-flow-line" />
+                    <circle cx="760" cy="440" r="4" fill="#60a5fa" />
+                    <circle cx="960" cy="510" r="3.5" fill="#fbbf24" />
+                    <circle cx="1180" cy="270" r="95" fill="none" stroke="rgba(59, 130, 246, 0.12)" strokeWidth="1" strokeDasharray="4 6" />
+                </svg>
+
+                <div className="container position-relative" style={{ zIndex: 2 }}>
+                    <div className="row g-4 g-lg-5 align-items-center">
+                        <div className="col-lg-6">
+                            <div className="kf-pillar-tabs" role="tablist" aria-label="Core pillars">
+                                {HERO_PILLARS.map((item, idx) => (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={activePillarIdx === idx}
+                                        className={`kf-pillar-btn ${activePillarIdx === idx ? 'active' : ''}`}
+                                        onClick={() => setActivePillarIdx(idx)}
+                                    >
+                                        {item.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <div className="consult-hero-kicker">
+                                {pillar.kicker}
+                            </div>
+
+                            <h1 className="consult-hero-title">
+                                {activePillarIdx === 0 && (
+                                    <>Where enterprise strategy meets <span className="kf-serif">human</span> &amp; technical capability.</>
+                                )}
+                                {activePillarIdx === 1 && (
+                                    <>Turning enterprise data estates into <span className="kf-serif">predictive</span> intelligence.</>
+                                )}
+                                {activePillarIdx === 2 && (
+                                    <>People-first engineering built for <span className="kf-serif">Fortune 250+</span> velocity.</>
+                                )}
+                            </h1>
+
+                            <p className="consult-hero-lead">
+                                {pillar.headline} Solvency Inc puts skilled engineers and transparent client partnerships ahead of legacy consulting overhead.
+                            </p>
+
+                            <div className="d-flex align-items-center gap-3 flex-wrap">
+                                <Link to="/services" className="consult-btn-primary">
+                                    Explore Capabilities <span>→</span>
+                                </Link>
+                                <Link to="/careers/jobs" className="consult-btn-ghost">
+                                    Open Roles {openJobs.length > 0 ? `(${openJobs.length})` : ''}
+                                </Link>
                             </div>
                         </div>
-        </div>
-        {/*  Carousel End  */}
 
-
-        {/*  About Start  */}
-        <div className="container-fluid py-5 my-5">
-            <div className="container pt-5">
-                <div className="row g-5">
-                    <div className="col-lg-7 col-md-6 col-sm-12 wow fadeIn" data-wow-delay=".5s">
-                        <h5 className="text-primary">About Us</h5>
-                        <h1 className="mb-4">Empowering Success: Solvency Inc's Vision for IT Innovation</h1>
-                        
-                        <p className="mb-4">At Solvency Inc, we believe in a different approach to Information Technology. we're not just another Information Technology Company we're a group of passionate individuals who understand that people are at the heart of the IT industry. We believe that by putting people first, we can create a unique advantage in providing top-notch IT consulting and staffing services to Fortune 250+ organizations. Solvency Inc isn't just about technology it's about people, partnerships, and delivering high-quality solutions without the overhead of large consulting firms.</p>
-                        <a href="/about" className="btn btn-about btn1c rounded-pill px-5 py-3 ">More Details</a>
-                    </div>
-                    <div className="col-lg-5 col-md-6 col-sm-12 wow fadeIn" data-wow-delay=".3s">
-                        <div className="h-100 about-div position-relative">
-                            <img src="img/about-1.jpg" className="img-fluid w-75 rounded" alt="about-1" style={{"marginBottom":"25%"}} />
-                            <div className="position-absolute w-75" style={{"top":"25%","left":"25%"}}>
-                                <img src="img/about-2.jpg" className="img-fluid w-100 rounded" alt="about-2" />
+                        <div className="col-lg-6">
+                            <div className="hero-visual-card" key={pillar.id}>
+                                <img
+                                    src={pillar.image}
+                                    alt={pillar.captionTitle}
+                                    style={{ objectPosition: pillar.imagePos || 'center 20%' }}
+                                />
+                                <div className="hero-visual-caption">
+                                    <div className="text-white fw-bold" style={{ fontSize: '15.5px' }}>{pillar.captionTitle}</div>
+                                    <div style={{ fontSize: '13px', color: 'rgba(203, 213, 225, 0.85)', marginTop: '2px' }}>{pillar.captionSub}</div>
+                                </div>
+                                <div className="hero-metrics-bar">
+                                    <div className="hero-metric-cell">
+                                        <div className="hero-metric-val">Fortune 250+</div>
+                                        <div className="hero-metric-lbl">Enterprise Clients</div>
+                                    </div>
+                                    <div className="hero-metric-cell">
+                                        <div className="hero-metric-val">US &amp; India</div>
+                                        <div className="hero-metric-lbl">3 Global Offices</div>
+                                    </div>
+                                    <div className="hero-metric-cell">
+                                        <div className="hero-metric-val">E-Verified</div>
+                                        <div className="hero-metric-lbl">U.S. Compliance</div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
-        {/*  About End  */}
+            </section>
 
-        {/* About AI */}
-
-    <div className="container-fluid py-5">
-        <div className="container">
-            <div className="row g-5 align-items-center">
-                <div className="col-lg-6 wow fadeIn" data-wow-delay="0.1s">
-                    <div className="about-img">
-                        <img className="img-fluid" src="img/ai5.jpg" />
+            {/* 2. Enterprise Ecosystem Marquee */}
+            <section className="client-band" aria-label="Enterprise Client Ecosystem">
+                <div className="container mb-2">
+                    <div className="text-center" style={{ fontSize: '11.5px', fontWeight: 700, letterSpacing: '0.13em', textTransform: 'uppercase', color: '#64748b' }}>
+                        Partnering Across Leading Enterprise Technology Landscapes
                     </div>
                 </div>
-                <div className="pt-2 col-lg-6 wow fadeIn" data-wow-delay="0.5s">
-                    <h1 className="mb-4 pt-4">We Make Your Business Smarter with Data-Driven Decisions</h1>
-                    <p className="mb-4">Unlock the power of artificial intelligence to propel your business into the future with Solvency Inc.
-                         Our innovative AI solutions are designed to optimize operations, enhance decision-making, and drive sustainable growth.
-                          With cutting-edge technology at your fingertips, you can streamline processes, identify opportunities, and stay ahead of the competition.</p>
-                    <p className="mb-4">At Solvency Inc, we understand the unique challenges businesses face in today's dynamic landscape. 
-                        That's why our team of experts is committed to delivering tailored AI solutions that align with your objectives and drive measurable results. 
-                        From predictive analytics to machine learning algorithms, we harness the full potential of AI to empower your business and drive success.</p>
-                    <div className="row g-3">
-                        <div className="col-sm-8">
-                            <h6 className="mb-3"><i className="fa fa-check text-primary me-2"></i>Professional AI/ML and Data Engineers</h6>
-                            <h6 className="mb-3"><i className="fa fa-check text-primary me-2"></i>24/7 Support</h6>
-                            <h6 className="mb-0"><i className="fa fa-check text-primary me-2"></i>Fair Prices</h6>
+                <div className="marquee-viewport">
+                    <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '90px', background: 'linear-gradient(to right, #ffffff, transparent)', zIndex: 2, pointerEvents: 'none' }} />
+                    <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '90px', background: 'linear-gradient(to left, #ffffff, transparent)', zIndex: 2, pointerEvents: 'none' }} />
+                    <div className="marquee-track py-2">
+                        {CLIENT_LOGOS.map((c, i) => (
+                            <img key={`a-${i}`} src={`img/${c.file}`} alt={c.name} className="marquee-logo" loading="lazy" />
+                        ))}
+                        {CLIENT_LOGOS.map((c, i) => (
+                            <img key={`b-${i}`} src={`img/${c.file}`} alt="" className="marquee-logo" loading="lazy" aria-hidden="true" />
+                        ))}
+                    </div>
+                </div>
+            </section>
+
+            {/* 3. Interactive Capabilities Explorer with Dynamic SVG Visuals */}
+            <section className="section-band" style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                <div className="container">
+                    <div className="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
+                        <div>
+                            <span className="section-eyebrow">What We Solve</span>
+                            <h2 className="section-heading mb-0">
+                                Advisory, engineering &amp; <span className="kf-serif" style={{ color: '#1b3df5' }}>talent</span> capabilities
+                            </h2>
                         </div>
+                        <Link to="/services" className="consult-btn-outline-dark">
+                            Full Practice Directory →
+                        </Link>
                     </div>
-                    <div className="d-flex align-items-center mt-4">
-                        <a className="btn btn-about btn1c rounded-pill px-5 py-3" href="ai.html">Read More</a>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    {/*  About AI End */}
 
-        {/*  Everify Start  */}
-        <div className="container-fluid pt-5 mt-5">
-            <div className="container py-5">
-                <div className="row g-5">
-                    <div className="col-lg-7 col-md-6 col-sm-12 wow fadeIn" data-wow-delay=".5s">
-                        <h5 className="text-primary">E-verify</h5>
-                        <h1 className="mb-4">Solvency Inc is an E-verified company.</h1>
-                        <p>U.S. law requires companies to employ only individuals who may legally work in the United States - either U.S. citizens, or foreign citizens who have the necessary authorization. This diverse workforce contributes greatly to the vibrancy and strength of our economy, but that same strength also attracts unauthorized employment.</p>
-                        {/*  <p className="mb-4">At Solvency Inc, we're not just another Information Technology Company we're a group of passionate individuals who understand that people are at the heart of the IT industry. We believe that by putting people first, we can create a unique advantage in providing top-notch IT consulting and staffing services to Fortune 250+ organizations. Solvency Inc isn't just about technology it's about people, partnerships, and delivering high-quality solutions without the overhead of large consulting firms.</p>  */}
-                        {/*  <a   className="btn btn-secondary rounded-pill px-5 py-3 text-white">More Details</a>  */}
-                    </div>
-                    <div className="col-lg-5 col-md-6 col-sm-12 wow fadeIn" data-wow-delay=".3s">
-                        <div className="h-100 position-relative everify-img">
-                            <img src="img/everify.png" className="img-fluid w-105" alt="everify" style={{"marginLeft":"5%"}} />
+                    <div className="row g-4 align-items-stretch">
+                        <div className="col-lg-5">
+                            <div className="kf-practice-list" role="tablist" aria-label="Consulting practices">
+                                {SERVICES.map((svc, idx) => (
+                                    <button
+                                        key={svc.code}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={activeServiceIdx === idx}
+                                        className={`kf-practice-item ${activeServiceIdx === idx ? 'active' : ''}`}
+                                        onClick={() => setActiveServiceIdx(idx)}
+                                        onMouseEnter={() => setActiveServiceIdx(idx)}
+                                    >
+                                        <div className="d-flex align-items-center gap-3">
+                                            <span className="kf-practice-code">{svc.code}</span>
+                                            <div>
+                                                <div className="fw-bold" style={{ fontSize: '15px', color: '#0f172a' }}>{svc.title}</div>
+                                                <div style={{ fontSize: '12px', color: '#64748b' }}>{svc.tag}</div>
+                                            </div>
+                                        </div>
+                                        <span style={{ fontSize: '16px', color: activeServiceIdx === idx ? '#1b3df5' : '#94a3b8' }}>→</span>
+                                    </button>
+                                ))}
+                            </div>
                         </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        {/*  Whowe End  */}
 
-        {/*  Clients Start  */}
-        <div className="container-fluid py-5 client-section">
-            <div className="container">
-                <div className="header-section mb-4">
-                    <h2 className="title text-center">Clients</h2>
-                </div>
-            </div>
-            {/* Infinite marquee */}
-            <div style={{ overflow: 'hidden', position: 'relative', width: '100%' }}>
-                {/* Left/right fade masks */}
-                <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '120px', background: 'linear-gradient(to right, #fff, transparent)', zIndex: 2, pointerEvents: 'none' }} />
-                <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '120px', background: 'linear-gradient(to left, #fff, transparent)', zIndex: 2, pointerEvents: 'none' }} />
-
-                <style>{`
-                    @keyframes marquee {
-                        0%   { transform: translateX(0); }
-                        100% { transform: translateX(-50%); }
-                    }
-                    .marquee-track {
-                        display: flex;
-                        width: max-content;
-                        animation: marquee 28s linear infinite;
-                        will-change: transform;
-                    }
-                    .marquee-track:hover { animation-play-state: paused; }
-                    .marquee-logo {
-                        height: 72px;
-                        width: auto;
-                        max-width: 120px;
-                        object-fit: contain;
-                        margin: 0 40px;
-                        filter: grayscale(30%);
-                        opacity: 0.85;
-                        transition: filter 0.3s, opacity 0.3s, transform 0.3s;
-                    }
-                    .marquee-logo:hover { filter: grayscale(0%); opacity: 1; transform: scale(1.08); }
-                `}</style>
-
-                <div className="marquee-track">
-                    {/* Original strip */}
-                    {['adp.png','biocon.png','cai.jpeg','cognizant.png','dhl.png','ericsson.png','ibm.png','infosys.png','mphasis.png','oracle.png','virtusa.png','xerox.png','ascendion-logo.jpg','Capital_One_logo.png'].map((img, i) => (
-                        <img key={`a-${i}`} src={`img/${img}`} alt={img.replace(/\.[^.]+$/, '')} className="marquee-logo" loading="lazy" />
-                    ))}
-                    {/* Duplicate for seamless loop */}
-                    {['adp.png','biocon.png','cai.jpeg','cognizant.png','dhl.png','ericsson.png','ibm.png','infosys.png','mphasis.png','oracle.png','virtusa.png','xerox.png','ascendion-logo.jpg','Capital_One_logo.png'].map((img, i) => (
-                        <img key={`b-${i}`} src={`img/${img}`} alt={img.replace(/\.[^.]+$/, '')} className="marquee-logo" loading="lazy" aria-hidden="true" />
-                    ))}
-                </div>
-            </div>
-        </div>
-        {/*  Clients End  */}
-
-
-        {/*  Services Start  */}
-        <section className="section-services">
-            <div className="container">
-                <div className="row justify-content-center text-center">
-                    <div className="col-md-10 col-lg-8">
-                        <div className="header-section">
-                            <h2 className="title">Exclusive Services</h2>
-                            <p className="description">Services Built Specifically For Your Business</p>
+                        <div className="col-lg-7">
+                            <div className="kf-practice-panel kf-panel-animate justify-content-between" key={activeService.code}>
+                                <div>
+                                    <div className="row g-4 align-items-center mb-3">
+                                        <div className="col-md-5">
+                                            <div className="kf-practice-media">
+                                                <img
+                                                    src={activeService.image}
+                                                    alt={activeService.title}
+                                                    style={{
+                                                        objectFit: activeService.imageFit || 'cover',
+                                                        objectPosition: activeService.imagePos || 'center 20%',
+                                                        background: activeService.imageFit === 'contain' ? '#ffffff' : undefined,
+                                                        padding: activeService.imageFit === 'contain' ? '10px' : 0
+                                                    }}
+                                                />
+                                            </div>
+                                        </div>
+                                        <div className="col-md-7">
+                                            <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                                <span style={{ fontSize: '11.5px', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#1b3df5' }}>
+                                                    Practice {activeService.code} · {activeService.tag}
+                                                </span>
+                                                <CapabilityVisual code={activeService.code} />
+                                            </div>
+                                            <h3 className="fw-bold mb-2" style={{ fontSize: '23px', color: '#0f172a' }}>{activeService.title}</h3>
+                                            <p className="text-secondary mb-0" style={{ fontSize: '14.5px', lineHeight: 1.65 }}>
+                                                {activeService.details}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="row g-2 mb-3 pt-2">
+                                        {activeService.highlights.map((bullet) => (
+                                            <div key={bullet} className="col-md-6">
+                                                <div className="d-flex align-items-center gap-2" style={{ fontSize: '13.5px', fontWeight: 600, color: '#1e293b' }}>
+                                                    <i className="fa fa-check-circle text-primary"></i>
+                                                    <span>{bullet}</span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="d-flex align-items-center gap-3 pt-3 border-top">
+                                    <Link to={activeService.to || '/services'} className="consult-btn-primary" style={{ padding: '10px 22px', fontSize: '13.5px' }}>
+                                        {activeService.to === '/products' ? 'Explore Platform Blueprint →' : 'View Practice Scope →'}
+                                    </Link>
+                                    <Link to="/contact" className="consult-btn-outline-dark" style={{ padding: '10px 20px', fontSize: '13.5px' }}>
+                                        Consult With Us
+                                    </Link>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
-                <div className="row">
-                    {/*  Single Service  */}
-                    <a href="Data-Aiml.html"  className="col-md-6 col-lg-4">
-                        <div className="single-service">
-                            <div className="content">
-                                <span className="icon">
-                                    <i className="fab fa-asymmetrik"></i>
+            </section>
+
+            {/* 4. Interactive Technology Spotlight: Live Animated AWS & Snowflake Diagram */}
+            <section className="section-band-dark">
+                <div className="container">
+                    <div className="row g-4 align-items-end mb-4">
+                        <div className="col-lg-8">
+                            <span className="section-eyebrow">Technology Spotlight</span>
+                            <h2 className="section-heading mb-2">
+                                Snowflake &amp; AWS <span className="kf-serif">AI / ML</span> Data Platform
+                            </h2>
+                            <p className="mb-0" style={{ color: 'rgba(226, 232, 240, 0.85)', fontSize: '15px', lineHeight: 1.65, maxWidth: '680px' }}>
+                                Click any stage below to trace Solvency's OEM data pipeline from S3 ingestion and SQS event triggers to Snowpipe governance and Snowpark ML inference—or switch directly to the architectural blueprint diagram.
+                            </p>
+                        </div>
+                        <div className="col-lg-4 text-lg-end">
+                            <Link to="/products" className="consult-btn-primary">
+                                Full Platform Deep Dive →
+                            </Link>
+                        </div>
+                    </div>
+
+                    <DataPipelineGraphic activeStageIdx={activeStageIdx} onSelectStage={setActiveStageIdx} />
+                </div>
+            </section>
+
+            {/* 5. Industries & Cross-Sector Depth */}
+            <section className="section-band bg-white" id="industries">
+                <div className="container">
+                    <div className="row align-items-end g-3 mb-4">
+                        <div className="col-lg-7">
+                            <span className="section-eyebrow">Sector Expertise</span>
+                            <h2 className="section-heading mb-0">
+                                Specialized delivery across <span className="kf-serif" style={{ color: '#1b3df5' }}>critical</span> industries
+                            </h2>
+                        </div>
+                        <div className="col-lg-5 text-lg-end">
+                            <Link to="/about" className="consult-btn-outline-dark">
+                                About the Firm &amp; Values →
+                            </Link>
+                        </div>
+                    </div>
+
+                    <div className="row g-4 mb-4">
+                        {INDUSTRIES.map((ind) => (
+                            <div key={ind.label} className="col-md-6 col-lg-4">
+                                <div className="industry-tile">
+                                    <img src={ind.img} alt={ind.label} />
+                                    <div className="industry-overlay">
+                                        <h4>{ind.label}</h4>
+                                        <p>{ind.sub}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="p-3 px-4 rounded-4 d-flex align-items-center justify-content-between flex-wrap gap-2" style={{ background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#475569' }}>
+                            Additional Consulting Verticals:
+                        </span>
+                        <div className="d-flex flex-wrap gap-2">
+                            {ADDITIONAL_VERTICALS.map((v) => (
+                                <span key={v} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '999px', padding: '4px 12px', fontSize: '12.5px', fontWeight: 600, color: '#0f172a' }}>
+                                    {v}
                                 </span>
-                                <h3 className="title">Data and AI</h3>
-                                <p className="description">AI services can help solve complex data management and AI problems. We accelerate your Data and AI transformation across your hybrid multicloud environment by providing agile, integrated, flexible solutions for your enterprise data estate.</p>
-                                {/*  <a href="#" className="learn-more">Learn More</a>  */}
-                            </div>
-                            <span className="circle-before"></span>
-                        </div>
-                    </a>
-                    {/*  / End Single Service  */}
-                    {/*  Single Service  */}
-                    <div className="col-md-6 col-lg-4">
-                        <div className="single-service">
-                            <div className="content">
-                                <span className="icon">
-                                    <i className="fas fa-laptop-code"></i>
-                                </span>
-                                <h3 className="title">Application Development</h3>
-                                <p className="description">We develop fully Dynamic and Interactive UI Websites with user friendly interface by our team of highly skilled and experienced professional developers.</p>
-                                {/*  <a    className="learn-more">Learn More</a>  */}
-                            </div>
-                            <span className="circle-before"></span>
-                        </div>
-                    </div>
-                    {/*  / End Single Service  */}     
-                    
-                    {/*  Single Service  */}
-                    <div className="col-md-6 col-lg-4">
-                        <div className="single-service">
-                            <div className="content">
-                                <span className="icon">
-                                    <i className="fa fa-cloud"></i>
-                                </span>
-                                <h3 className="title">Cloud Development</h3>
-                                <p className="description">Cloud storage is a way of effectively utilizing the actuality data storage technology and resources so as to make them available over the cloud.</p>
-                                {/*  <a    className="learn-more">Learn More</a>  */}
-                            </div>
-                            <span className="circle-before"></span>
-                        </div>
-                    </div>
-                    {/*  / End Single Service  */}
-                    
-                    {/*  Single Service  */}
-                    <div className="col-md-6 col-lg-4">
-                        <div className="single-service">
-                            <div className="content">
-                                <span className="icon">
-                                    <i className="fas fa-business-time"></i>
-                                </span>
-                                <h3 className="title">Business Process Outsourcing</h3>
-                                <p className="description">Solvency Inc is a leading provider of Business Process Outsourcing (BPO) focusing on the complex, voice and non-voice based segment of customer-care services.</p>
-                                {/*  <a    className="learn-more">Learn More</a>  */}
-                            </div>
-                            <span className="circle-before"></span>
-                        </div>
-                    </div>
-                    {/*  / End Single Service  */}
-                    
-                    {/*  Single Service  */}
-                    <div className="col-md-6 col-lg-4">
-                        <div className="single-service">
-                            <div className="content">
-                                <span className="icon">
-                                    <i className="fa fa-industry"></i>
-                                </span>
-                                <h3 className="title">InfraStructure Management</h3>
-                                <p className="description">Our Services caters to the three most crucial principles of global business: Growth through partnership, Service Delivery Excellence & Transformation Focused Execution.</p>
-                            
-                            </div>
-                            <span className="circle-before"></span>
-                        </div>
-                    </div>
-                    {/*  / End Single Service  */}
-                    {/*  Single Service  */}
-                    <div className="col-md-6 col-lg-4">
-                        <div className="single-service">
-                            <div className="content">
-                                <span className="icon">
-                                    <i className="fas fa-chart-pie"></i>
-                                </span>
-                                <h3 className="title">Software Quality Testing</h3>
-                                <p className="description">Solvency Inc is dedicated to providing meticulous Quality Assurance (QA) services, ensuring the reliability and performance of software products. With an unwavering focus on quality, we consistently deliver high-quality software solutions.</p>
-                                {/*  <a    className="learn-more">Learn More</a>  */}
-                            </div>
-                            <span className="circle-before"></span>
-                        </div>
-                    </div>
-                    {/*  / End Single Service  */}
-                </div>
-            </div>
-        </section>
-        {/*  Services End  */}
-
-
-        {/*  Industries Start  */}
-        <div className="container-fluid project py-5 mb-5" id="industries">
-            <div className="container">
-                <div className="text-center mx-auto pb-5 wow fadeIn" data-wow-delay=".3s" style={{"maxWidth":"600px"}}>
-                    <h5 className="text-primary">Solvency Inc</h5>
-                    <h1>Industries</h1>
-                </div>
-                <div className="row g-5">
-                    <div className="col-md-6 col-lg-4 wow fadeIn" data-wow-delay=".5s">
-                        <div className="project-item">
-                            <div className="project-img">
-                                <img src="img/project-7.jpg" className="img-fluid w-100 rounded" alt="" />
-                                <div className="project-content">
-                                    <div className="text-center">
-                                        <h4 className="text-white">IOT & OEM</h4>
-                                        {/*  <p className="m-0 text-white">Marketing Analysis</p>  */}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="col-md-6 col-lg-4 wow fadeIn" data-wow-delay=".3s">
-                        <div className="project-item">
-                            <div className="project-img">
-                                <img src="img/banking.jpg" className="img-fluid w-100 rounded" alt="" />
-                                <div className="project-content">
-                                    <div className="text-center">
-                                        <h4 className="text-white">BANKING AND FINANCIAL</h4>
-                                        {/*  <p className="m-0 text-white">Web Analysis</p>  */}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="col-md-6 col-lg-4 wow fadeIn" data-wow-delay=".5s">
-                        <div className="project-item">
-                            <div className="project-img">
-                                <img src="img/project-4.jpg" className="img-fluid w-100 rounded" alt="" />
-                                <div className="project-content">
-                                    <div className="text-center">
-                                        <h4 className="text-white">EDUCATION</h4>
-                                        {/*  <p className="m-0 text-white">Cyber Security Core</p>  */}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="col-md-6 col-lg-4 wow fadeIn" data-wow-delay=".7s">
-                        <div className="project-item">
-                            <div className="project-img">
-                                <img src="img/project-5.jpg" className="img-fluid w-100 rounded" alt="" />
-                                <div className="project-content">
-                                    <div className="text-center">
-                                        <h4 className="text-white">INSURANCE</h4>
-                                        {/*  <p className="m-0 text-white">Upcomming Phone</p>  */}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="col-md-6 col-lg-4 wow fadeIn" data-wow-delay=".3s">
-                        <div className="project-item">
-                            <div className="project-img">
-                                <img src="img/scm.jpg" className="img-fluid w-100 rounded" alt="" />
-                                <div className="project-content">
-                                    <div className="text-center">
-                                        <h4 className="text-white">SUPPLY CHAIN MANAGEMENT</h4>
-                                        {/*  <p className="m-0 text-white">Web Analysis</p>  */}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="col-md-6 col-lg-4 wow fadeIn" data-wow-delay=".5s">
-                        <div className="project-item">
-                            <div className="project-img">
-                                <img src="img/retail.jpg" className="img-fluid w-100 rounded" alt="" />
-                                <div className="project-content">
-                                    <div className="text-center">
-                                        <h4 className="text-white">RETAIL</h4>
-                                        {/*  <p className="m-0 text-white">Marketing Analysis</p>  */}
-                                    </div>
-                                </div>
-                            </div>
+                            ))}
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
-        {/*  Industries End  */}
+            </section>
 
-        {/*  Branches Start  */}
-        <div className="container-fluid blog py-5 mb-5">
-            <div className="container">
-                <div className="text-center mx-auto pb-5 wow fadeIn" data-wow-delay=".3s" style={{"maxWidth":"600px"}}>
-                    <h5 className="text-primary">Locations</h5>
-                    <h1>Our Branches.</h1>
+            {/* 6. Live Talent Acquisition & Open Roles Spotlight */}
+            <section className="section-band" style={{ background: '#f8fafc', borderTop: '1px solid #e2e8f0', borderBottom: '1px solid #e2e8f0' }}>
+                <div className="container">
+                    <div className="row g-4 align-items-center mb-4">
+                        <div className="col-lg-8">
+                            <span className="section-eyebrow">Careers &amp; Talent Acquisition</span>
+                            <h2 className="section-heading mb-2">
+                                Build your next chapter with Solvency Inc.
+                            </h2>
+                            <p className="section-lead mb-0">
+                                As an <strong>E-Verified U.S. Employer</strong>, we place top engineers, SAP specialists, cloud architects, and analysts on impactful enterprise teams.
+                            </p>
+                        </div>
+                        <div className="col-lg-4 d-flex justify-content-lg-end align-items-center gap-3">
+                            <img src="img/everify.png" alt="U.S. E-Verify Certified" style={{ height: '54px', objectFit: 'contain' }} />
+                            <Link to="/careers/jobs" className="consult-btn-primary" style={{ padding: '11px 22px', fontSize: '13.5px' }}>
+                                View All Openings →
+                            </Link>
+                        </div>
+                    </div>
+
+                    {openJobs.length > 0 && (
+                        <div className="row g-4">
+                            {openJobs.map((job) => (
+                                <div key={job._id} className="col-md-4">
+                                    <Link to={`/careers/${job._id}/apply`} className="kf-role-card">
+                                        <div>
+                                            <div className="d-flex justify-content-between align-items-center mb-2">
+                                                <span style={{ fontSize: '11.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#1b3df5' }}>
+                                                    {job.department}
+                                                </span>
+                                                <span style={{ fontSize: '11.5px', fontWeight: 600, color: '#475569', background: '#f1f5f9', padding: '2px 9px', borderRadius: '999px' }}>
+                                                    {job.employmentType}
+                                                </span>
+                                            </div>
+                                            <h5 className="fw-bold text-dark mb-2" style={{ fontSize: '17.5px' }}>{job.title}</h5>
+                                            <p className="text-secondary mb-3" style={{ fontSize: '13.5px', lineHeight: 1.55 }}>
+                                                {job.description?.slice(0, 115)}{job.description?.length > 115 ? '…' : ''}
+                                            </p>
+                                        </div>
+                                        <div className="d-flex justify-content-between align-items-center pt-3 border-top" style={{ fontSize: '13px', fontWeight: 600 }}>
+                                            <span className="text-muted"><i className="fa fa-map-marker-alt me-1"></i>{job.location}</span>
+                                            <span style={{ color: '#1b3df5' }}>Apply Now →</span>
+                                        </div>
+                                    </Link>
+                                </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
-                <div className="row g-5 justify-content-center">
-                    <div className="col-lg-6 col-xl-4 wow fadeIn" data-wow-delay=".3s">
-                        <div className="blog-item position-relative bg-light rounded">
-                            <img src="img/branches/1.jpg" className="img-fluid w-100 rounded-top" alt="" />
-                            <span className="position-absolute px-4 py-3 bg-secondary text-white rounded" style={{"top":"-28px","right":"20px"}}>Headquarters - USA</span>
-                            <div className="blog-content text-center position-relative px-3" style={{"marginTop":"10px"}}>
-                                {/*  <h5 className="">☎ +1 2029824237</h5>  */}
-                                <span className="text-secondary">info@solvency.us</span>
-                                <p className="py-2 px-4">44330 Mercure Cir, ste 144 Sterling,VA-20166-USA</p>
-                            </div>
-                            <div className="blog-coment d-flex justify-content-between px-4 py-2 border bg-primary rounded-bottom">
-                                <a href="tel:+1 2029824237" className="text-white"><small><i className="fas fa-phone me-2 text-secondary"></i>+1 2029824237</small></a>
-                                {/*  <a   className="text-white"><small><i className="fa fa-comments me-2 text-secondary"></i>5 Comments</small></a>  */}
-                            </div>
-                        </div>
-                    </div>
-                    <div className="col-lg-6 col-xl-4 wow fadeIn" data-wow-delay=".3s">
-                        <div className="blog-item position-relative bg-light rounded">
-                            <img src="img/branches/2.jpeg" className="img-fluid w-100 rounded-top" alt="" />
-                            <span className="position-absolute px-4 py-3 bg-secondary text-white rounded" style={{"top":"-28px","right":"20px"}}>India - Hyderabad</span>
-                            <div className="blog-content text-center position-relative px-3" style={{"marginTop":"10px"}}>
-                                {/*  <h5 className="">☎ +91 79959 74333 <br/> Fax🖷: 866 594 4637</h5>  */}
-                                <span className="text-secondary">info@solvency.in</span>
-                                <p className="py-2 px-4">Street No.1, Kakathiya Nagar, Habsiguda, Hyderabad-500007, Telangana India.</p>
-                            </div>
-                            <div className="blog-coment d-flex justify-content-between px-4 py-2 border bg-primary rounded-bottom">
-                                <a href="tel:+91 79959 74333" className="text-white"><small><i className="fas fa-phone me-2 text-secondary"></i>+91 79959 74333</small></a>
-                                <a href="tel:866 594 4637" className="text-white"><small><i className="fa fa-fax me-2 text-secondary"></i>Fax 866 594 4637</small></a>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="col-lg-6 col-xl-4 wow fadeIn" data-wow-delay=".3s">
-                        <div className="blog-item position-relative bg-light rounded">
-                            <img src="img/branches/31.jpg" className="img-fluid w-100 rounded-top" alt="" />
-                            <span className="position-absolute px-4 py-3 bg-secondary text-white rounded" style={{"top":"-28px","right":"20px"}}>India - Khammam</span>
-                            <div className="blog-content text-center position-relative px-3" style={{"marginTop":"10px"}}>
-                                {/*  <h5 className="">☎ +91 79959 74333
-                                    <br/>
-                                    Fax🖷: 866 594 4637</h5>  */}
-                                <span className="text-secondary">info@solvency.in</span>
-                                <p className="py-2 px-4">IT HUB, 5th Floor, Block-B, Indira Nagar, Khammam, Telangana-507002, India.
+            </section>
 
-                                </p>
-                            </div>
-                            <div className="blog-coment d-flex justify-content-between px-4 py-2 border bg-primary rounded-bottom">
-                                <a href="tel:+91 79959 74333" className="text-white"><small><i className="fas fa-phone me-2 text-secondary"></i>+91 79959 74333</small></a>
-                                <a href="tel:866 594 4637" className="text-white"><small><i className="fa fa-fax me-2 text-secondary"></i>Fax 866 594 4637</small></a>
-                            </div>
+            {/* 7. Global Delivery Offices */}
+            <section className="section-band bg-white">
+                <div className="container">
+                    <div className="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
+                        <div>
+                            <span className="section-eyebrow">Global Presence</span>
+                            <h2 className="section-heading mb-0">Global Delivery Offices</h2>
                         </div>
+                        <Link to="/contact" className="consult-btn-outline-dark">
+                            Connect With an Office →
+                        </Link>
                     </div>
-                    
-                </div>
-            </div>
-        </div>
-        {/*  Branches End  */}
 
-
-        {/*  Contact Start  */}
-        <div className="container-fluid py-5 mb-5" id="contact-detail">
-            <div className="container">
-                <div className="text-center mx-auto pb-5 wow fadeIn" data-wow-delay=".3s" style={{"maxWidth":"800px"}}>
-                    <h5 className="text-secondary">Get In Touch</h5>
-                    <h1 className="mb-3">Contact for any query</h1>
-                </div>
-                <div className="contact-detail position-relative p-5">
-                    <div className="row g-5 mb-5 justify-content-center">
-                        <div className="col-xl-4 col-lg-6 wow fadeIn" data-wow-delay=".3s">
-                            <div className="d-flex bg-light p-3 rounded">
-                                <div className="flex-shrink-0 btn-square bg-primary rounded-circle" style={{"width":"44px","height":"44px"}}>
-                                    <i className="fas fa-map-marker-alt text-white"></i>
-                                </div>
-                                <div className="ms-3 contact-us">
-                                    <h4 className="text-primary">Address</h4>
-                                    <a href="https://maps.app.goo.gl/4aMgGzAeTjd62gkx5" target="_blank" className="h5">44330 Mercure Cir,ste 144 Sterling,VA-20166-USA</a>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="col-xl-4 col-lg-6 wow fadeIn" data-wow-delay=".5s">
-                            <div className="d-flex bg-light p-3 rounded">
-                                <div className="flex-shrink-0 btn-square bg-primary rounded-circle" style={{"width":"44px","height":"44px"}}>
-                                    <i className="fa fa-phone text-white"></i>
-                                </div>
-                                <div className="ms-3 contact-us">
-                                    <h4 className="text-primary">Call Us</h4>
-                                    <a className="h5" href="tel:+0123456789" target="_blank">+1 2029824237</a>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="col-xl-4 col-lg-6 wow fadeIn" data-wow-delay=".7s">
-                            <div className="d-flex bg-light p-3 rounded">
-                                <div className="flex-shrink-0 btn-square bg-primary rounded-circle" style={{"width":"44px","height":"44px"}}>
-                                    <i className="fa fa-envelope text-white"></i>
-                                </div>
-                                <div className="ms-3 contact-us">
-                                    <h4 className="text-primary">Email Us</h4>
-                                    <a className="h5" href="mailto:info@example.com" target="_blank">info@solvency.us
-                                        sales@solvency.us
-                                        career@solvency.us</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="row g-5">
-                        <div className="col-lg-6 wow fadeIn" data-wow-delay=".3s">
-                            <div className="p-3 h-100 rounded contact-map">
-                                <iframe className="rounded w-100 h-100" src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d775.3190790402479!2d-77.47293563036395!3d38.98618964066927!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x89b63f4d6e2e09d5%3A0x4a0063051344df0f!2s44330%20Mercure%20Cir%20%23144%2C%20Sterling%2C%20VA%2020166%2C%20USA!5e0!3m2!1sen!2sin!4v1730339220582!5m2!1sen!2sin" width="600" height="450" style={{"border":"0"}} allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-                            </div>
-                        </div>
-                        <div className="col-lg-6 wow fadeIn" data-wow-delay=".5s">
-                            <div className="p-3 rounded contact-form">
-                                <form id="contactForm" action="sendEmail.php" method="post">
-                                    <div className="mb-4">
-                                        <input type="text" id="name" className="form-control border-0 py-3" name="name" autocomplete="name" placeholder="Your Name" />
+                    <div className="row g-4">
+                        {BRANCHES.map((branch) => (
+                            <div key={branch.city} className="col-md-6 col-lg-4 d-flex">
+                                <div className="w-100 d-flex flex-column bg-white rounded-4 overflow-hidden shadow-sm border">
+                                    <img src={branch.img} alt={branch.city} style={{ width: '100%', aspectRatio: '3 / 2', objectFit: 'cover', objectPosition: 'center center', display: 'block' }} />
+                                    <div className="p-4 flex-grow-1">
+                                        <div style={{ fontSize: '11.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#1b3df5', marginBottom: '4px' }}>
+                                            {branch.region}
+                                        </div>
+                                        <h5 className="fw-bold mb-1" style={{ fontSize: '17px', color: '#0f172a' }}>{branch.city}</h5>
+                                        <div style={{ color: '#475569', fontWeight: 600, fontSize: '13px', marginBottom: '8px' }}>{branch.email}</div>
+                                        <p className="mb-0 text-secondary" style={{ fontSize: '13.5px', lineHeight: 1.55 }}>{branch.address}</p>
                                     </div>
-                                    <div className="mb-4">
-                                        <input type="email" id="email" className="form-control border-0 py-3" name="email" autocomplete="email" placeholder="Your Email" />
+                                    <div className="d-flex justify-content-between align-items-center px-4 py-2 text-white" style={{ background: '#041024', fontSize: '12.5px' }}>
+                                        <a href={branch.phoneHref} className="text-white text-decoration-none">
+                                            <i className="fas fa-phone me-2 text-warning"></i>{branch.phone}
+                                        </a>
+                                        {branch.fax && <span className="text-light opacity-75">{branch.fax}</span>}
                                     </div>
-                                    <div className="mb-4">
-                                        <textarea id="message" className="w-100 form-control border-0 py-3" rows="6" cols="10" name="message" placeholder="Message"></textarea>
-                                    </div>
-                                    <div className="text-start">
-                                        <button className="btn bg-secondary text-white py-3 px-5" type="submit">Send Message</button>
-                                    </div>
-                                </form>
+                                </div>
                             </div>
-                        </div>
+                        ))}
                     </div>
                 </div>
-            </div> 
-        </div>
-        {/*  Contact End  */}
+            </section>
 
-
-        
+            {/* 8. Contact Section */}
+            <ContactSection />
         </>
     );
 }
-

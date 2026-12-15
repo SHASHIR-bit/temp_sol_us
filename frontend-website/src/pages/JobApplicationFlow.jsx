@@ -9,19 +9,19 @@ import Footer from '../components/Footer';
 
 const S = {
   page: { background: '#F5F7FA', minHeight: '100vh', display: 'flex', flexDirection: 'column' },
-  body: { flex: 1, padding: '48px 16px 64px' },
+  body: { flex: 1, padding: '28px 16px 48px' },
   wrap: { maxWidth: '780px', margin: '0 auto' },
-  backBtn: { display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'none', border: 'none', color: '#003366', fontWeight: 600, fontSize: '14px', cursor: 'pointer', marginBottom: '28px', padding: 0 },
+  backBtn: { display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'none', border: 'none', color: '#003366', fontWeight: 600, fontSize: '14px', cursor: 'pointer', marginBottom: '18px', padding: 0 },
   card: { background: '#fff', borderRadius: '16px', boxShadow: '0 4px 24px rgba(0,0,0,0.08)', overflow: 'hidden' },
-  cardHead: { background: 'linear-gradient(135deg, #003366 0%, #00509E 100%)', padding: '32px 40px' },
+  cardHead: { background: 'linear-gradient(135deg, #003366 0%, #00509E 100%)', padding: '24px 32px' },
   jobTitle: { color: '#fff', fontSize: '24px', fontWeight: 800, margin: 0 },
   jobMeta: { color: 'rgba(255,255,255,0.7)', fontSize: '14px', marginTop: '6px' },
-  progressWrap: { marginTop: '24px' },
+  progressWrap: { marginTop: '20px' },
   progressLabel: { display: 'flex', justifyContent: 'space-between', marginBottom: '8px' },
   progressStep: (active) => ({ color: active ? '#F7931E' : 'rgba(255,255,255,0.45)', fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }),
   progressTrack: { height: '4px', background: 'rgba(255,255,255,0.2)', borderRadius: '4px', display: 'flex', gap: '4px' },
   progressBar: (done) => ({ flex: 1, background: done ? '#F7931E' : 'transparent', borderRadius: '4px', transition: 'background 0.4s' }),
-  cardBody: { padding: '40px' },
+  cardBody: { padding: '28px 32px' },
   sectionTitle: { fontSize: '18px', fontWeight: 700, color: '#1a1a2e', marginBottom: '24px', paddingBottom: '12px', borderBottom: '2px solid #F5F7FA' },
   grid2: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' },
   grid1: { display: 'grid', gridTemplateColumns: '1fr', gap: '20px' },
@@ -138,8 +138,13 @@ export default function JobApplicationFlow() {
           <div style={S.card}>
             {/* Card Header */}
             <div style={S.cardHead}>
-              <h1 style={S.jobTitle}>{job.title}</h1>
-              <p style={S.jobMeta}>{job.department} • {job.location} • {job.employmentType}</p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '6px' }}>
+                <img src="/img/logos/logo-white.svg" alt="Solvency Inc." style={{ width: '40px', height: '40px', objectFit: 'contain', display: 'block', flexShrink: 0, background: 'transparent' }} />
+                <div>
+                  <h1 style={S.jobTitle}>{job.title}</h1>
+                  <p style={{ ...S.jobMeta, marginTop: '4px', marginBottom: 0 }}>{job.department} • {job.location} • {job.employmentType}</p>
+                </div>
+              </div>
 
               {/* Step Progress */}
               <div style={S.progressWrap}>

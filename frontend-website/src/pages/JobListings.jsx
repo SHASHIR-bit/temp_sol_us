@@ -123,9 +123,9 @@ export default function JobListings() {
                                         style={{
                                             background: '#fff',
                                             borderRadius: '14px',
-                                            padding: '32px',
-                                            boxShadow: '0 2px 16px rgba(0,0,0,0.07)',
-                                            border: '1px solid #f0f0f0',
+                                            padding: '24px 26px',
+                                            boxShadow: '0 2px 16px rgba(0,0,0,0.06)',
+                                            border: '1px solid #e2e8f0',
                                             cursor: 'pointer',
                                             transition: 'transform 0.2s, box-shadow 0.2s',
                                         }}
@@ -136,8 +136,8 @@ export default function JobListings() {
                                             <div style={{ flex: 1, minWidth: '200px' }}>
                                                 {/* Header row */}
                                                 <div className="d-flex align-items-center gap-3 mb-2 flex-wrap">
-                                                    <div style={{ width: '44px', height: '44px', borderRadius: '10px', background: 'linear-gradient(135deg, #003366, #004d99)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                        <i className="fa fa-briefcase text-white" style={{ fontSize: '18px' }}></i>
+                                                    <div style={{ width: '44px', height: '44px', borderRadius: '10px', background: '#041024', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                                        <i className="fa fa-briefcase text-white" style={{ fontSize: '17px' }}></i>
                                                     </div>
                                                     <div>
                                                         <h3 style={{ fontSize: '20px', fontWeight: 800, color: '#1a1a2e', margin: 0 }}>{job.title}</h3>
@@ -194,26 +194,12 @@ export default function JobListings() {
                                             {/* Apply Button */}
                                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px', flexShrink: 0 }}>
                                                 <button
-                                                    className="btn"
+                                                    className="consult-btn-primary"
                                                     onClick={(e) => { e.stopPropagation(); handleApplyClick(job); }}
-                                                    style={{
-                                                        background: 'linear-gradient(135deg, #F7931E, #e07b0a)',
-                                                        color: '#fff',
-                                                        border: 'none',
-                                                        borderRadius: '25px',
-                                                        padding: '12px 30px',
-                                                        fontWeight: 700,
-                                                        fontSize: '14px',
-                                                        whiteSpace: 'nowrap',
-                                                        boxShadow: '0 4px 15px rgba(247,147,30,0.35)',
-                                                        transition: 'all 0.2s'
-                                                    }}
-                                                    onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.04)'}
-                                                    onMouseLeave={e => e.currentTarget.style.transform = ''}
                                                 >
                                                     Apply Now →
                                                 </button>
-                                                <span style={{ fontSize: '12px', color: '#bbb', textAlign: 'right' }}>Takes ~5 minutes</span>
+                                                <span style={{ fontSize: '12px', color: '#94a3b8', textAlign: 'right' }}>Takes ~5 minutes</span>
                                             </div>
                                         </div>
                                     </div>

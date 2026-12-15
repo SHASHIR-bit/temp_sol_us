@@ -3,14 +3,14 @@ const Holiday = require('../models/Holiday');
 const Employee = require('../models/Employee');
 const MonthlyWorkingHours = require('../models/MonthlyWorkingHours');
 const { uploadToStorage, resolveFileUrl, deleteFromStorage } = require('../config/supabaseStorage');
-const { parseCalendarDate, getMonthRangeUtc } = require('../utils/dateUtils');
+const { parseCalendarDate, getMonthRangeUtc, parseCalendarRange, eachUtcDay, buildOverlapDateFilter } = require('../utils/dateUtils');
 const { sendTimesheetReportEmail } = require('../utils/emailService');
 const { getPlatformSettings } = require('../utils/platformSettingsHelper');
 
 // Get timesheets (admin: all, employee: own)
 exports.getTimesheets = async (req, res) => {
   try {
-    const { month, year, search, employeeId } = req.query;
+    const { month, year, fromDate, toDate, employeeId } = req.query;
     let query = {};
 
     // If employee, only show own entries
@@ -20,10 +20,13 @@ exports.getTimesheets = async (req, res) => {
       query.employeeId = employeeId;
     }
 
-    // Filter by month/year using UTC month boundaries
-    if (month && year) {
+    // Filter by explicit date range or month/year including spanning range reports
+    if (fromDate) {
+      const range = parseCalendarRange(fromDate, toDate || fromDate);
+      Object.assign(query, buildOverlapDateFilter(range.rangeStartUtc, range.rangeEndUtc));
+    } else if (month && year) {
       const { startDate, endDate } = getMonthRangeUtc(year, month);
-      query.date = { $gte: startDate, $lte: endDate };
+      Object.assign(query, buildOverlapDateFilter(startDate, endDate));
     }
 
     const timesheets = await TimesheetEntry.find(query).sort({ date: -1 });
@@ -104,51 +107,144 @@ exports.getTimesheetOverview = async (req, res) => {
   }
 };
 
-// Submit timesheet entry
+// Submit timesheet entry (supports single-day and multi-day dynamic ranges)
 exports.submitTimesheet = async (req, res) => {
   try {
-    const { date, workingHours } = req.body;
+    const { date, endDate, workingHours, skipWeekends } = req.body;
     const employeeId = req.user.employeeId;
+    const parsedHours = Number(workingHours);
 
-    const { noonUtc, dayStartUtc, dayEndUtc } = parseCalendarDate(date);
-
-    const isHoliday = await Holiday.findOne({
-      date: {
-        $gte: dayStartUtc,
-        $lt: dayEndUtc
-      }
-    });
-
-    if (isHoliday) {
-      return res.status(400).json({ message: 'Cannot log hours on a holiday' });
+    if (workingHours === undefined || workingHours === null || workingHours === '' || Number.isNaN(parsedHours) || parsedHours < 0 || parsedHours > 24) {
+      return res.status(400).json({ message: 'Working hours must be between 0 and 24' });
     }
 
-    // Check if entry already exists for this date
-    const existingEntry = await TimesheetEntry.findOne({
-      employeeId,
-      date: {
-        $gte: dayStartUtc,
-        $lt: dayEndUtc
-      }
-    });
+    const range = parseCalendarRange(date, endDate);
 
-    if (existingEntry) {
-      // Update existing entry (normalize date to noon UTC as well)
-      existingEntry.date = noonUtc;
-      existingEntry.workingHours = workingHours;
-      await existingEntry.save();
-      return res.json(existingEntry);
+    // Single-day submission (preserves exact existing single-day rules)
+    if (!range.isMultiDay) {
+      const { noonUtc, dayStartUtc, dayEndUtc } = range.from;
+
+      const isHoliday = await Holiday.findOne({
+        date: {
+          $gte: dayStartUtc,
+          $lt: dayEndUtc
+        }
+      });
+
+      if (isHoliday) {
+        return res.status(400).json({ message: 'Cannot log hours on a holiday' });
+      }
+
+      const existingEntry = await TimesheetEntry.findOne({
+        employeeId,
+        endDate: null,
+        date: {
+          $gte: dayStartUtc,
+          $lt: dayEndUtc
+        }
+      });
+
+      if (existingEntry) {
+        existingEntry.date = noonUtc;
+        existingEntry.workingHours = parsedHours;
+        await existingEntry.save();
+        return res.json(existingEntry);
+      }
+
+      const entry = await TimesheetEntry.create({
+        employeeId,
+        date: noonUtc,
+        endDate: null,
+        workingHours: parsedHours
+      });
+
+      return res.status(201).json(entry);
     }
 
-    // Create new entry at noon UTC
-    const entry = await TimesheetEntry.create({
-      employeeId,
-      date: noonUtc,
-      workingHours
+    // Multi-day range hours submission: upsert daily hours per eligible workday
+    const shouldSkipWeekends = skipWeekends !== false && skipWeekends !== 'false';
+    const holidays = await Holiday.find({
+      date: {
+        $gte: range.rangeStartUtc,
+        $lte: range.rangeEndUtc
+      }
     });
+    const holidayDates = new Set(
+      (holidays || []).map((h) => {
+        const d = new Date(h.date);
+        return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+      })
+    );
 
-    res.status(201).json(entry);
+    const days = eachUtcDay(range.from, range.to);
+    const eligibleDays = [];
+    let skippedHolidays = 0;
+    let skippedWeekends = 0;
+
+    for (const day of days) {
+      if (holidayDates.has(day.isoDate)) {
+        skippedHolidays += 1;
+        continue;
+      }
+      if (shouldSkipWeekends && (day.utcDay === 0 || day.utcDay === 6)) {
+        skippedWeekends += 1;
+        continue;
+      }
+      eligibleDays.push(day);
+    }
+
+    if (eligibleDays.length === 0) {
+      return res.status(400).json({
+        message: 'No eligible working days found in the selected range (all days are holidays or weekends).'
+      });
+    }
+
+    const existingDaily = await TimesheetEntry.find({
+      employeeId,
+      endDate: null,
+      date: {
+        $gte: range.rangeStartUtc,
+        $lte: range.rangeEndUtc
+      }
+    });
+    const existingByIso = new Map();
+    for (const item of existingDaily || []) {
+      const d = new Date(item.date);
+      const iso = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+      existingByIso.set(iso, item);
+    }
+
+    const savedEntries = [];
+    for (const day of eligibleDays) {
+      const match = existingByIso.get(day.isoDate);
+      if (match) {
+        match.date = day.noonUtc;
+        match.workingHours = parsedHours;
+        await match.save();
+        savedEntries.push(match);
+      } else {
+        const created = await TimesheetEntry.create({
+          employeeId,
+          date: day.noonUtc,
+          endDate: null,
+          workingHours: parsedHours
+        });
+        savedEntries.push(created);
+      }
+    }
+
+    res.status(201).json({
+      message: `Logged ${parsedHours} hrs/day across ${savedEntries.length} day(s)`,
+      count: savedEntries.length,
+      totalHoursLogged: parsedHours * savedEntries.length,
+      skippedHolidays,
+      skippedWeekends,
+      entries: savedEntries
+    });
   } catch (error) {
+    if (error.statusCode === 400) {
+      return res.status(400).json({ message: error.message });
+    }
     console.error('Submit timesheet error:', error);
     res.status(500).json({ message: 'Server error' });
   }
@@ -204,26 +300,33 @@ exports.deleteTimesheet = async (req, res) => {
   }
 };
 
-// Upload file for a timesheet entry
+// Upload file for a single day or dynamic multi-day report range
 exports.uploadFile = async (req, res) => {
   try {
-    const { date } = req.body;
+    const startInput = req.body.date || req.body.fromDate;
+    const endInput = req.body.endDate || req.body.toDate;
+    const reportTitle = String(req.body.reportTitle || '').trim().slice(0, 120);
     const employeeId = req.user.employeeId;
 
     if (!req.file) {
       return res.status(400).json({ message: 'No file uploaded' });
     }
 
-    const { noonUtc, dayStartUtc, dayEndUtc } = parseCalendarDate(date);
+    const range = parseCalendarRange(startInput, endInput);
+    const { noonUtc, dayStartUtc, dayEndUtc } = range.from;
 
-    // Find existing entry & employee profile first
-    let entry = await TimesheetEntry.findOne({
-      employeeId,
-      date: {
-        $gte: dayStartUtc,
-        $lt: dayEndUtc
-      }
-    });
+    // For single-day upload, attach to existing daily entry if one exists; for multi-day ranges, keep as dedicated spanning range report
+    let entry = null;
+    if (!range.isMultiDay) {
+      entry = await TimesheetEntry.findOne({
+        employeeId,
+        endDate: null,
+        date: {
+          $gte: dayStartUtc,
+          $lt: dayEndUtc
+        }
+      });
+    }
     const employee = await Employee.findOne({ employeeId }).select('-password');
 
     const settings = await getPlatformSettings();
@@ -236,6 +339,10 @@ exports.uploadFile = async (req, res) => {
       });
     }
 
+    const calendarPeriodLabel = range.isMultiDay
+      ? `${range.from.isoDate} to ${range.to.isoDate} (${range.dayCount} days)`
+      : range.from.isoDate;
+
     // 1. Primary transfer: send email FIRST before saving to Supabase (when enabled)
     let emailResult = { sent: false, provider: null, reason: 'Email transfer disabled in Platform Settings' };
     if (sendViaEmail) {
@@ -244,11 +351,14 @@ exports.uploadFile = async (req, res) => {
         entry: entry || {
           employeeId,
           date: noonUtc,
+          endDate: range.isMultiDay ? range.to.noonUtc : null,
           workingHours: 0,
-          fileName: req.file.originalname
+          fileName: req.file.originalname,
+          reportTitle
         },
         file: req.file,
-        calendarDate: date,
+        calendarDate: calendarPeriodLabel,
+        reportTitle,
         fromEmail: settings.timesheetEmailFrom,
         toEmail: settings.timesheetEmailTo,
         ccEmail: settings.timesheetEmailCc
@@ -264,6 +374,9 @@ exports.uploadFile = async (req, res) => {
       return res.json({
         employeeId,
         date: noonUtc,
+        endDate: range.isMultiDay ? range.to.noonUtc : null,
+        dayCount: range.dayCount,
+        reportTitle,
         fileName: req.file.originalname,
         fileType: req.file.mimetype,
         emailSent: Boolean(emailResult.sent),
@@ -279,9 +392,11 @@ exports.uploadFile = async (req, res) => {
     if (entry) {
       const previousUrl = entry.fileUrl;
       entry.date = noonUtc;
+      entry.endDate = null;
       entry.fileUrl = storedUrl;
       entry.fileName = req.file.originalname;
       entry.fileType = req.file.mimetype;
+      if (reportTitle) entry.reportTitle = reportTitle;
       await entry.save();
       if (previousUrl && previousUrl !== storedUrl) {
         await deleteFromStorage(previousUrl);
@@ -290,10 +405,12 @@ exports.uploadFile = async (req, res) => {
       entry = await TimesheetEntry.create({
         employeeId,
         date: noonUtc,
+        endDate: range.isMultiDay ? range.to.noonUtc : null,
         workingHours: 0,
         fileUrl: storedUrl,
         fileName: req.file.originalname,
-        fileType: req.file.mimetype
+        fileType: req.file.mimetype,
+        reportTitle
       });
     }
 
@@ -302,12 +419,16 @@ exports.uploadFile = async (req, res) => {
 
     res.json({
       ...result,
+      dayCount: range.dayCount,
       emailSent: emailResult.sent,
       emailProvider: emailResult.provider || null,
       emailMessage: emailResult.reason || null,
       savedToStorage: true
     });
   } catch (error) {
+    if (error.statusCode === 400) {
+      return res.status(400).json({ message: error.message });
+    }
     console.error('Upload file error:', error);
     res.status(500).json({ message: 'Server error' });
   }

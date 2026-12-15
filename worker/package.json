@@ -1,0 +1,27 @@
+{
+  "name": "solvency-cloudflare-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Workers full-stack backend & static asset router for Solvency Inc. (D1 + R2 + GoDaddy TLS SMTP)",
+  "scripts": {
+    "prepare-assets": "node scripts/prepare-assets.mjs",
+    "build": "node scripts/prepare-assets.mjs && npx tsc --noEmit",
+    "dev": "wrangler dev",
+    "deploy": "node scripts/prepare-assets.mjs && wrangler deploy",
+    "types": "wrangler types",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "hono": "^5.0.3",
+    "jose": "^6.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.3",
+    "@cloudflare/workers-types": "^5.20261211.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.4",
+    "wrangler": "^4.173.1"
+  }
+}

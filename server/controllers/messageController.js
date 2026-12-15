@@ -7,7 +7,7 @@ exports.createMessage = async (req, res) => {
     if (!name || !email || !message) {
       return res.status(400).json({ message: 'Name, email and message are required' });
     }
-    const msg = await Message.create({ name, email, message });
+    const msg = await Message.create({ name, email, message, isRead: false });
     res.status(201).json({ message: 'Message sent successfully', id: msg._id });
   } catch (err) {
     console.error('createMessage error:', err);

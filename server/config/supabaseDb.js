@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
-const { supabase, isSupabaseConfigured } = require('./supabaseClient');
+const { supabase, isSupabaseConfigured, probeSupabase } = require('./supabaseClient');
 const localDb = require('./localDb');
 
 function newId() {
@@ -66,15 +66,17 @@ const TABLE_CONFIG = {
       id: 'id',
       employeeId: 'employee_id',
       date: 'date',
+      endDate: 'end_date',
       workingHours: 'working_hours',
       fileUrl: 'file_url',
       fileName: 'file_name',
       fileType: 'file_type',
+      reportTitle: 'report_title',
       createdAt: 'created_at',
       updatedAt: 'updated_at'
     },
     numericFields: ['workingHours'],
-    nullableFields: []
+    nullableFields: ['endDate']
   },
   Holiday: {
     table: 'holidays',
@@ -275,8 +277,17 @@ function applyFilters(sbQuery, config, filterObj) {
       for (const sub of val) {
         for (const [subKey, subVal] of Object.entries(sub)) {
           const col = toSnakeCol(config, subKey);
-          if (subVal && typeof subVal === 'object' && subVal.$regex) {
-            orClauses.push(`${col}.ilike.*${escapeIlike(subVal.$regex)}*`);
+          if (subVal && typeof subVal === 'object' && !(subVal instanceof Date) && !(subVal instanceof RegExp)) {
+            if (subVal.$regex) {
+              orClauses.push(`${col}.ilike.*${escapeIlike(subVal.$regex)}*`);
+            }
+            if (subVal.$gte !== undefined) orClauses.push(`${col}.gte.${serializeValue(subVal.$gte)}`);
+            if (subVal.$gt !== undefined) orClauses.push(`${col}.gt.${serializeValue(subVal.$gt)}`);
+            if (subVal.$lte !== undefined) orClauses.push(`${col}.lte.${serializeValue(subVal.$lte)}`);
+            if (subVal.$lt !== undefined) orClauses.push(`${col}.lt.${serializeValue(subVal.$lt)}`);
+            if (subVal.$ne !== undefined) orClauses.push(`${col}.neq.${serializeValue(subVal.$ne)}`);
+          } else if (subVal === null) {
+            orClauses.push(`${col}.is.null`);
           } else {
             orClauses.push(`${col}.eq.${serializeValue(subVal)}`);
           }
@@ -302,7 +313,11 @@ function applyFilters(sbQuery, config, filterObj) {
       continue;
     }
 
-    sbQuery = sbQuery.eq(col, serializeValue(val));
+    if (val === null) {
+      sbQuery = sbQuery.is(col, null);
+    } else {
+      sbQuery = sbQuery.eq(col, serializeValue(val));
+    }
   }
 
   return sbQuery;
@@ -334,7 +349,7 @@ function wrapDoc(modelName, config, rawDoc) {
     value: async function (candidate) {
       const cand = String(candidate || '');
       if (!cand || !this.password) return false;
-      if (cand === this.password) return true;
+      if (!String(this.password).startsWith('$2') && cand === this.password) return true;
       try {
         return await bcrypt.compare(cand, this.password);
       } catch {
@@ -668,6 +683,15 @@ module.exports = {
   init: () => {
     if (isSupabaseConfigured()) {
       console.log(`✓ Connected to Supabase PostgreSQL (${process.env.SUPABASE_URL})`);
+      probeSupabase()
+        .then((res) => {
+          if (!res.ok) {
+            console.warn('⚠ Initial Supabase warm-up probe returned an error:', res.error?.message || res.reason);
+          }
+        })
+        .catch((err) => {
+          console.warn('⚠ Initial Supabase warm-up probe failed:', err.message);
+        });
     } else {
       localDb.init();
       console.warn('⚠ SUPABASE_SECRET_KEY not set in server/.env — falling back to localDb until configured.');

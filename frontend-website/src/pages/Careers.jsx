@@ -1,64 +1,69 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
+import { CAREER_SPECIALTIES } from '../data/companyInfo';
 
 export default function Careers() {
     return (
         <>
-            <PageHeader title="Careers" bgClass="career-bg" />
+            <PageHeader
+                eyebrow="Talent & Culture"
+                title="Careers at Solvency Inc."
+                subtitle="Work with Fortune 250 engineering clients on cloud, full-stack, and enterprise data systems."
+                bgClass="career-bg"
+            />
 
-            {/*  Whowe Start  */}
-            <div className="container-fluid py-5 my-5">
-                <div className="container py-5">
-                    <div className="row g-5">
-                        <div className="col-lg-7 col-md-6 col-sm-12 wow fadeIn" data-wow-delay=".5s">
-                            <h5 className="text-primary">Careers</h5>
-                            <h1 className="mb-4">Join Solvency Inc and Shape the Future of Employment</h1>
-                            <p>Take the next step in your career journey by joining Solvency Inc, where you can play a pivotal role in shaping the future of employment. Explore our diverse and exciting career opportunities, and become part of our talented and passionate team dedicated to achieving our mission of driving innovation and excellence in the IT industry. Join us in making a difference and unlocking new possibilities in your professional growth.</p>
-                            <div className="d-flex align-items-center mt-4">
-                                <Link to="/careers/jobs" className="btn btn-about btn1c rounded-pill px-5 py-3">View Open Positions</Link>
-                            </div>
-                        </div>
-                        <div className="col-lg-5 col-md-6 col-sm-12 wow fadeIn" data-wow-delay=".3s">
-                            <div className="h-100 about-div position-relative">
-                                <img src="img/careers1.jpg" className="img-fluid w-75 rounded" alt="" style={{"marginBottom":"25%"}} />
-                                <div className="position-absolute w-75" style={{"top":"25%","left":"25%"}}>
-                                    <img src="img/careers2.jpg" className="img-fluid w-100 rounded" alt="" />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            {/*  Whowe End  */}
-
-            {/* Professional Opportunities Section */}
-            <div className="container-fluid container position-relative half-fluid">
+            <section className="section-band bg-white">
                 <div className="container">
-                    <div className="row">
-                        {/*  Image  */}
-                        <div className="col-lg-6 position-lg-absolute left-half h-100">
-                            <div className="image"></div>
+                    <div className="row g-4 g-lg-5 align-items-center">
+                        <div className="col-lg-6">
+                            <span className="section-eyebrow">Join Our Practice</span>
+                            <h2 className="section-heading mb-3">Shape the Next Era of Enterprise Engineering</h2>
+                            <p className="section-lead mb-4">
+                                At Solvency Inc, engineers, analysts, and technology consultants accelerate real business transformation. Explore active openings across software engineering, analytics, and cloud modernization.
+                            </p>
+                            <Link to="/careers/jobs" className="consult-btn-primary">
+                                Browse Open Positions →
+                            </Link>
                         </div>
-                        {/*  Text  */}
-                        <div className="col-lg-6 offset-lg-6 py-5 ps-lg-5">
-                            <h1>Professional opportunities</h1>
-                            <h5 className="text-muted pb-3"><i>With state-of-the-art resources and Fortune 100 clients, every day is an opportunity to innovate, build new capabilities, new relationships, new processes, and new value.</i></h5>
-                            <p>Check out our current opportunities:</p>
-                            <ul style={{"listStyleType":"square"}}>
-                                <li>Software Engineer</li>
-                                <li>Business Analyst</li>
-                                <li>Full Stack development (node js/java)</li>
-                                <li>Data Engineer</li>
-                                <li>Data Analyst</li>
-                                <li>Big Data</li>
-                                <li>Front end Engineer</li>
-                                <li>aws/azure cloud computing</li>
-                            </ul>
+                        <div className="col-lg-6">
+                            <div className="media-stack-dual">
+                                <img src="img/careers1.jpg" className="media-stack-primary" alt="Solvency consulting team" />
+                                <img src="img/careers2.jpg" className="media-stack-secondary" alt="Software engineering culture" />
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            </section>
+
+            <section className="section-band" style={{ background: '#f8fafc', borderTop: '1px solid #e2e8f0' }}>
+                <div className="container">
+                    <div className="row g-4 g-lg-5 align-items-center">
+                        <div className="col-lg-6">
+                            <img src="img/careers5.jpg" alt="Professional opportunities" className="img-fluid rounded-4 shadow-sm w-100" style={{ aspectRatio: '4 / 3', objectFit: 'cover', objectPosition: 'center 20%' }} />
+                        </div>
+                        <div className="col-lg-6">
+                            <span className="section-eyebrow">Practice Disciplines</span>
+                            <h2 className="section-heading mb-2">Core Engineering Specialties</h2>
+                            <p className="section-lead mb-4">
+                                With Fortune 100/250+ enterprise engagements, every assignment builds lasting technical leadership and domain depth.
+                            </p>
+                            <div className="row g-2 mb-4">
+                                {CAREER_SPECIALTIES.map((role) => (
+                                    <div key={role} className="col-sm-6">
+                                        <div className="p-2 px-3 rounded-3 bg-white border d-flex align-items-center gap-2" style={{ fontSize: '13.5px', fontWeight: 600, color: '#0f172a' }}>
+                                            <i className="fa fa-check text-primary"></i>
+                                            <span>{role}</span>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                            <Link to="/careers/jobs" className="consult-btn-outline-dark">
+                                View Live Openings →
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </>
     );
 }

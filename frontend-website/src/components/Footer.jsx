@@ -2,43 +2,58 @@ import { Link } from "react-router-dom";
 
 export default function Footer() {
     return (
-        <div className="container-fluid footer bg-dark wow fadeIn" data-wow-delay=".3s">
+        <footer className="container-fluid footer">
             <div className="container pt-5 pb-4">
-                <div className="row g-5 justify-content-center">
-                    <div className="col-lg-3 col-md-4">
-                        <Link to="/">
-                            <h1 className="text-white fw-bold d-block">Solvency Inc</h1>
+                <div className="row g-4 justify-content-between">
+                    <div className="col-lg-4 col-md-6">
+                        <Link to="/" className="d-inline-flex align-items-center gap-2 text-decoration-none">
+                            <img src="/img/logos/logo-white.svg" alt="Solvency Inc." style={{ width: '34px', height: '34px', objectFit: 'contain', display: 'block', flexShrink: 0, background: 'transparent' }} />
+                            <span className="text-white fw-bold" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: '21px', letterSpacing: '-0.02em' }}>
+                                Solvency Inc.
+                            </span>
                         </Link>
-                        <p className="mt-4 text-light">Empowering Success: Solvency Inc's Vision for IT Innovation</p>
-                        <div className="d-flex hightech-link">
-                            <a href="https://linkedin.com" target="_blank" rel="noreferrer" className="btn-light nav-fill btn btn-square rounded-circle me-0"><i className="fab fa-linkedin-in text-primary"></i></a>
+                        <p className="mt-3 mb-3" style={{ color: 'rgba(203, 213, 225, 0.78)', fontSize: '14px', lineHeight: 1.65, maxWidth: '320px' }}>
+                            People-centric IT consulting, cloud data engineering, and Fortune 250+ enterprise staffing across North America and India.
+                        </p>
+                        <div className="d-flex align-items-center gap-2">
+                            <a href="https://linkedin.com" target="_blank" rel="noreferrer" className="btn-light btn btn-square rounded-circle" aria-label="LinkedIn">
+                                <i className="fab fa-linkedin-in text-primary"></i>
+                            </a>
                         </div>
                     </div>
-                    <div className="col-lg-3 col-md-4">
-                        <h3 className="h3 text-secondary">Short Link</h3>
-                        <div className="mt-4 d-flex flex-column short-link">
-                            <Link to="/about" className="mb-2 text-white"><i className="fas fa-angle-right text-secondary me-2"></i>About us</Link>
-                            <Link to="/contact" className="mb-2 text-white"><i className="fas fa-angle-right text-secondary me-2"></i>Contact us</Link>
-                            <Link to="/services" className="mb-2 text-white"><i className="fas fa-angle-right text-secondary me-2"></i>Our Services</Link>
-                            <Link to="/products" className="mb-2 text-white"><i className="fas fa-angle-right text-secondary me-2"></i>Our Products</Link>
-                            <Link to="/careers" className="mb-2 text-white"><i className="fas fa-angle-right text-secondary me-2"></i>Careers</Link>
+
+                    <div className="col-lg-3 col-md-6">
+                        <div className="text-uppercase fw-bold mb-3" style={{ fontSize: '11.5px', letterSpacing: '0.12em', color: '#fbbf24' }}>Firm &amp; Practice</div>
+                        <div className="d-flex flex-column gap-2" style={{ fontSize: '14px' }}>
+                            <Link to="/about" className="text-light text-decoration-none">About the Firm</Link>
+                            <Link to="/services" className="text-light text-decoration-none">Capabilities &amp; Services</Link>
+                            <Link to="/products" className="text-light text-decoration-none">Snowflake Data &amp; AI Platform</Link>
+                            <Link to="/careers" className="text-light text-decoration-none">Careers &amp; Openings</Link>
+                            <Link to="/contact" className="text-light text-decoration-none">Contact Us</Link>
                         </div>
                     </div>
-                    <div className="col-lg-3 col-md-4">
-                        <h3 className="h3 text-secondary">Contact Us</h3>
-                        <div className="text-white mt-4 d-flex flex-column contact-link">
-                            <a href="https://maps.app.goo.gl/C7zyko2EVNzLsrRd8" target="_blank" rel="noreferrer" className="pb-3 text-light border-bottom border-primary"><i className="fas fa-map-marker-alt text-secondary me-2"></i> 44330 Mercure Cir,ste 144 Sterling,VA-20166-USA</a>
-                            <a href="tel:+12029824237" className="py-3 text-light border-bottom border-primary"><i className="fas fa-phone-alt text-secondary me-2"></i> +1 2029824237</a>
-                            <a href="mailto:info@solvency.us" className="py-3 text-light border-bottom border-primary"><i className="fas fa-envelope text-secondary me-2"></i> info@solvency.us</a>
+
+                    <div className="col-lg-4 col-md-12">
+                        <div className="text-uppercase fw-bold mb-3" style={{ fontSize: '11.5px', letterSpacing: '0.12em', color: '#fbbf24' }}>Global Offices</div>
+                        <div className="d-flex flex-column gap-2" style={{ fontSize: '13.5px', color: 'rgba(226, 232, 240, 0.85)' }}>
+                            <a href="https://maps.app.goo.gl/C7zyko2EVNzLsrRd8" target="_blank" rel="noreferrer" className="text-light text-decoration-none">
+                                <i className="fas fa-map-marker-alt text-warning me-2"></i>44330 Mercure Cir, Ste 144, Sterling, VA 20166
+                            </a>
+                            <a href="tel:+12029824237" className="text-light text-decoration-none">
+                                <i className="fas fa-phone-alt text-warning me-2"></i>+1 2029824237
+                            </a>
+                            <a href="mailto:info@solvency.us" className="text-light text-decoration-none">
+                                <i className="fas fa-envelope text-warning me-2"></i>info@solvency.us
+                            </a>
                         </div>
                     </div>
                 </div>
-                <hr className="text-light mt-5 mb-4" />
-                <div className="">
-                    <div className="text-center">
-                    </div>
+                <hr className="mt-4 mb-3" style={{ borderColor: 'rgba(255,255,255,0.1)' }} />
+                <div className="d-flex justify-content-between align-items-center flex-wrap gap-2" style={{ fontSize: '12.5px', color: 'rgba(148, 163, 184, 0.85)' }}>
+                    <span>© {new Date().getFullYear()} Solvency Inc. All rights reserved.</span>
+                    <span>E-Verified U.S. Employer · Sterling, VA · Hyderabad · Khammam</span>
                 </div>
             </div>
-        </div>
+        </footer>
     );
 }

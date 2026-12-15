@@ -41,6 +41,16 @@ app.use(morgan('dev'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Serve brand assets & browser tab favicon
+const brandAssetsDir = path.join(__dirname, 'assets');
+app.use('/brand', express.static(brandAssetsDir));
+app.get('/favicon.svg', (req, res) => {
+  res.sendFile(path.join(brandAssetsDir, 'favicon.svg'));
+});
+app.get(['/favicon.ico', '/favicon.png'], (req, res) => {
+  res.sendFile(path.join(brandAssetsDir, 'solvency-logo.png'));
+});
+
 // Serve uploaded files
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
@@ -78,6 +88,36 @@ if (fs.existsSync(webDist)) {
   app.use(express.static(webDist));
   app.get('*', (req, res) => {
     res.sendFile(path.join(webDist, 'index.html'));
+  });
+} else {
+  app.get('/', (req, res) => {
+    res.type('html').send(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solvency Inc. — API Server</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="alternate icon" type="image/png" href="/brand/solvency-logo.png" />
+  <style>
+    body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:radial-gradient(circle at 20% 20%, rgba(37,99,235,.06), transparent 40%), radial-gradient(circle at 80% 80%, rgba(14,165,233,.06), transparent 40%), #f8fafc; color:#0f172a; }
+    .card { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:36px 40px; max-width:420px; width:90%; text-align:center; box-shadow:0 10px 30px rgba(15,23,42,.06); }
+    .logo { width:52px; height:52px; object-fit:contain; display:block; margin:0 auto 16px; background:transparent; border:none; }
+    h1 { font-size:20px; margin:0 0 6px; font-weight:700; }
+    p { font-size:14px; color:#64748b; margin:0 0 20px; }
+    .pill { display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:999px; background:#ecfdf5; color:#047857; font-size:13px; font-weight:600; }
+    .dot { width:8px; height:8px; border-radius:50%; background:#10b981; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img src="/brand/solvency-logo.svg" alt="Solvency Inc." class="logo" />
+    <h1>Solvency Inc. API Server</h1>
+    <p>Backend REST services are active and ready.</p>
+    <div class="pill"><span class="dot"></span> Healthy &bull; /api/health</div>
+  </div>
+</body>
+</html>`);
   });
 }
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { HiOutlineArrowLeft } from 'react-icons/hi';
 import { authAPI } from '../../services/api';
 
 export default function ForgotPassword() {
@@ -14,7 +15,7 @@ export default function ForgotPassword() {
     e.preventDefault();
     setError(''); setMessage(''); setResetPath(''); setLoading(true);
     try {
-      const res = await authAPI.forgotPassword({ email, role });
+      const res = await authAPI.forgotPassword({ email: email.trim(), role });
       setMessage(res.data.message);
       if (res.data.resetPath) {
         setResetPath(res.data.resetPath);
@@ -28,12 +29,20 @@ export default function ForgotPassword() {
 
   return (
     <div className="login-page">
+      <Link to="/login" className="auth-back-link">
+        <HiOutlineArrowLeft size={16} />
+        <span>Back to Login</span>
+      </Link>
       <div className="login-card">
+        <div className="auth-brand">
+          <img src={`${import.meta.env.BASE_URL}solvency-logo.svg`} alt="Solvency Inc." className="auth-brand-logo" />
+          <span className="auth-brand-name">Solvency Inc.</span>
+        </div>
         <h1>Forgot Password</h1>
-        <p className="subtitle">Enter your email to receive a reset link</p>
+        <p className="subtitle">Enter your email to receive a password reset link</p>
         {error && <div className="login-error">{error}</div>}
         {message && (
-          <div style={{ background: 'rgba(16,185,129,0.1)', color: '#10b981', padding: '12px 14px', borderRadius: '8px', fontSize: '13px', marginBottom: '16px' }}>
+          <div style={{ background: 'rgba(5,150,105,0.08)', border: '1px solid rgba(5,150,105,0.2)', color: '#047857', padding: '12px 14px', borderRadius: '10px', fontSize: '13.5px', marginBottom: '18px' }}>
             <div>{message}</div>
             {resetPath && (
               <Link
@@ -49,16 +58,32 @@ export default function ForgotPassword() {
         <form onSubmit={handleSubmit}>
           <div className="input-group">
             <label>Account Type</label>
-            <select value={role} onChange={e => setRole(e.target.value)}>
-              <option value="employee">Employee</option>
-              <option value="admin">Admin</option>
-            </select>
+            <div className="role-switcher" role="tablist" aria-label="Select account type">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={role === 'employee'}
+                className={`role-switcher-btn ${role === 'employee' ? 'active' : ''}`}
+                onClick={() => setRole('employee')}
+              >
+                Employee
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={role === 'admin'}
+                className={`role-switcher-btn ${role === 'admin' ? 'active' : ''}`}
+                onClick={() => setRole('admin')}
+              >
+                Admin
+              </button>
+            </div>
           </div>
           <div className="input-group">
             <label>Email</label>
-            <input type="email" placeholder="Enter your email" value={email} onChange={e => setEmail(e.target.value)} required />
+            <input type="email" autoComplete="email" placeholder="Enter your email" value={email} onChange={e => setEmail(e.target.value)} required />
           </div>
-          <button type="submit" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '12px' }} disabled={loading}>
+          <button type="submit" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '12px', fontSize: '15px' }} disabled={loading}>
             {loading ? 'Sending...' : 'Send Reset Link'}
           </button>
         </form>

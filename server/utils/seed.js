@@ -1,44 +1,60 @@
-const mongoose = require('mongoose');
 require('dotenv').config();
+const supabaseDb = require('../config/supabaseDb');
 const Admin = require('../models/Admin');
 const Employee = require('../models/Employee');
 
 const seedDB = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
-    console.log('Connected to MongoDB');
+    supabaseDb.init();
 
-    // Create default admin
-    const existingAdmin = await Admin.findOne({ email: 'dsaisrujan@outlook.com' });
-    if (!existingAdmin) {
-      await Admin.create({
-        name: 'SRUJAN',
-        email: 'dsaisrujan@outlook.com',
-        password: 'Srujan_D'
-      });
-      console.log('Default admin created');
+    const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
+    const adminPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
+    const adminName = process.env.SEED_ADMIN_NAME?.trim() || 'System Admin';
+
+    if (adminEmail && adminPassword) {
+      const existingAdmin = await Admin.findOne({ email: adminEmail });
+      if (!existingAdmin) {
+        await Admin.create({
+          name: adminName,
+          firstName: process.env.SEED_ADMIN_FIRST_NAME || adminName,
+          lastName: process.env.SEED_ADMIN_LAST_NAME || '',
+          email: adminEmail,
+          designation: process.env.SEED_ADMIN_DESIGNATION || 'Administrator',
+          password: adminPassword
+        });
+        console.log(`Seeded admin account: ${adminEmail}`);
+      } else {
+        console.log(`Admin already exists: ${adminEmail}`);
+      }
     } else {
-      console.log('Admin already exists');
+      console.log('Skipping admin seed (set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD in .env to seed an admin).');
     }
 
-    // Create default employee
-    const existingEmp = await Employee.findOne({ email: 'dsaisrujan@gmail.com' });
-    if (!existingEmp) {
-      await Employee.create({
-        employeeId: 'SOL202512',
-        email: 'dsaisrujan@gmail.com',
-        password: 'SOL202512',
-        firstName: 'SAI SRUJAN',
-        lastName: 'DANDYALA',
-        phone: '5714544710',
-        idNumber: 'T475632',
-        designation: 'SAP PROGRAMMER',
-        status: 'Active',
-        profileUpdated: true
+    const empId = process.env.SEED_EMPLOYEE_ID?.trim().toUpperCase();
+    const empEmail = process.env.SEED_EMPLOYEE_EMAIL?.trim().toLowerCase();
+    const empPassword = process.env.SEED_EMPLOYEE_PASSWORD?.trim();
+
+    if (empId && empEmail && empPassword) {
+      const existingEmp = await Employee.findOne({
+        $or: [{ email: empEmail }, { employeeId: empId }]
       });
-      console.log('Default employee created');
+      if (!existingEmp) {
+        await Employee.create({
+          employeeId: empId,
+          email: empEmail,
+          password: empPassword,
+          firstName: process.env.SEED_EMPLOYEE_FIRST_NAME || '',
+          lastName: process.env.SEED_EMPLOYEE_LAST_NAME || '',
+          designation: process.env.SEED_EMPLOYEE_DESIGNATION || '',
+          status: 'Active',
+          profileUpdated: false
+        });
+        console.log(`Seeded employee account: ${empId}`);
+      } else {
+        console.log(`Employee already exists: ${empId}`);
+      }
     } else {
-      console.log('Employee already exists');
+      console.log('Skipping employee seed (set SEED_EMPLOYEE_ID, SEED_EMPLOYEE_EMAIL, and SEED_EMPLOYEE_PASSWORD in .env to seed an employee).');
     }
 
     console.log('Seed complete!');

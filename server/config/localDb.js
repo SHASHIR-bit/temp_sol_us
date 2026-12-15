@@ -6,17 +6,14 @@ const bcrypt = require('bcryptjs');
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
-// Helper to generate 24-char hex id like MongoDB ObjectId
 function newId() {
   return crypto.randomBytes(12).toString('hex');
 }
 
-// Deep clone
 function clone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
-// Check match for Mongo-style queries
 function matchDoc(doc, query) {
   if (!query || Object.keys(query).length === 0) return true;
 
@@ -26,34 +23,41 @@ function matchDoc(doc, query) {
 
   for (const [key, val] of Object.entries(query)) {
     if (key === '$or') continue;
-    
-    // Resolve nested or id keys
+
     let docVal = doc[key];
     if (key === '_id' && !docVal && doc.id) docVal = doc.id;
     if (key === 'id' && !docVal && doc._id) docVal = doc._id;
 
     if (val && typeof val === 'object' && !(val instanceof Date) && !(val instanceof RegExp)) {
+      if (val.$ne !== undefined) {
+        if (String(docVal ?? '').toLowerCase() === String(val.$ne ?? '').toLowerCase()) {
+          return false;
+        }
+        continue;
+      }
       if (val.$regex) {
         const re = new RegExp(val.$regex, val.$options || '');
-        if (!re.test(String(docVal || ''))) return false;
+        if (!re.test(String(docVal ?? ''))) return false;
         continue;
       }
       if (val.$gte !== undefined || val.$lte !== undefined || val.$gt !== undefined || val.$lt !== undefined) {
-        const dVal = docVal instanceof Date ? docVal.getTime() : (new Date(docVal).getTime() || docVal);
+        if (docVal === undefined || docVal === null || docVal === '') return false;
+        const dVal = docVal instanceof Date ? docVal.getTime() : (typeof docVal === 'number' ? docVal : new Date(docVal).getTime());
+        if (Number.isNaN(dVal)) return false;
         if (val.$gte !== undefined) {
-          const target = val.$gte instanceof Date ? val.$gte.getTime() : (new Date(val.$gte).getTime() || val.$gte);
+          const target = val.$gte instanceof Date ? val.$gte.getTime() : (typeof val.$gte === 'number' ? val.$gte : new Date(val.$gte).getTime());
           if (dVal < target) return false;
         }
         if (val.$gt !== undefined) {
-          const target = val.$gt instanceof Date ? val.$gt.getTime() : (new Date(val.$gt).getTime() || val.$gt);
+          const target = val.$gt instanceof Date ? val.$gt.getTime() : (typeof val.$gt === 'number' ? val.$gt : new Date(val.$gt).getTime());
           if (dVal <= target) return false;
         }
         if (val.$lte !== undefined) {
-          const target = val.$lte instanceof Date ? val.$lte.getTime() : (new Date(val.$lte).getTime() || val.$lte);
+          const target = val.$lte instanceof Date ? val.$lte.getTime() : (typeof val.$lte === 'number' ? val.$lte : new Date(val.$lte).getTime());
           if (dVal > target) return false;
         }
         if (val.$lt !== undefined) {
-          const target = val.$lt instanceof Date ? val.$lt.getTime() : (new Date(val.$lt).getTime() || val.$lt);
+          const target = val.$lt instanceof Date ? val.$lt.getTime() : (typeof val.$lt === 'number' ? val.$lt : new Date(val.$lt).getTime());
           if (dVal >= target) return false;
         }
         continue;
@@ -61,12 +65,16 @@ function matchDoc(doc, query) {
     }
 
     if (val instanceof RegExp) {
-      if (!val.test(String(docVal || ''))) return false;
+      if (!val.test(String(docVal ?? ''))) return false;
       continue;
     }
 
-    // Direct comparison
-    if (String(docVal || '').toLowerCase() !== String(val || '').toLowerCase()) {
+    if (val === null) {
+      if (docVal !== null && docVal !== undefined) return false;
+      continue;
+    }
+
+    if (String(docVal ?? '').toLowerCase() !== String(val ?? '').toLowerCase()) {
       return false;
     }
   }
@@ -74,176 +82,60 @@ function matchDoc(doc, query) {
   return true;
 }
 
-// In-memory data store
 let memoryData = null;
 
 function getInitialData() {
-  const adminSalt = bcrypt.genSaltSync(10);
-  const empSalt = bcrypt.genSaltSync(10);
+  const admins = [];
+  const employees = [];
+
+  if (process.env.SEED_ADMIN_EMAIL && process.env.SEED_ADMIN_PASSWORD) {
+    const salt = bcrypt.genSaltSync(10);
+    const id = newId();
+    admins.push({
+      _id: id,
+      id,
+      name: process.env.SEED_ADMIN_NAME || 'Administrator',
+      firstName: process.env.SEED_ADMIN_FIRST_NAME || 'System',
+      lastName: process.env.SEED_ADMIN_LAST_NAME || 'Admin',
+      email: process.env.SEED_ADMIN_EMAIL.trim().toLowerCase(),
+      designation: 'Administrator',
+      password: bcrypt.hashSync(process.env.SEED_ADMIN_PASSWORD, salt),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    });
+  }
+
+  if (process.env.SEED_EMPLOYEE_ID && process.env.SEED_EMPLOYEE_EMAIL && process.env.SEED_EMPLOYEE_PASSWORD) {
+    const salt = bcrypt.genSaltSync(10);
+    const id = newId();
+    employees.push({
+      _id: id,
+      id,
+      employeeId: process.env.SEED_EMPLOYEE_ID.trim().toUpperCase(),
+      email: process.env.SEED_EMPLOYEE_EMAIL.trim().toLowerCase(),
+      firstName: process.env.SEED_EMPLOYEE_FIRST_NAME || 'Employee',
+      lastName: process.env.SEED_EMPLOYEE_LAST_NAME || '',
+      phone: '',
+      idNumber: '',
+      designation: '',
+      currentAddress: '',
+      role: 'employee',
+      status: 'Active',
+      profileUpdated: false,
+      password: bcrypt.hashSync(process.env.SEED_EMPLOYEE_PASSWORD, salt),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    });
+  }
+
+  const nowIso = new Date().toISOString();
 
   return {
-    admins: [
-      {
-        _id: '66465f2420ef1a1b2c3d4e5f',
-        id: '66465f2420ef1a1b2c3d4e5f',
-        name: 'Admin User',
-        firstName: 'Admin',
-        lastName: 'User',
-        email: 'admin@solvency.us',
-        designation: 'System Administrator',
-        password: bcrypt.hashSync('Admin123!', adminSalt),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      },
-      {
-        _id: '66465f2420ef1a1b2c3d4e60',
-        id: '66465f2420ef1a1b2c3d4e60',
-        name: 'SRUJAN',
-        firstName: 'Sai',
-        lastName: 'Srujan',
-        email: 'dsaisrujan@outlook.com',
-        designation: 'Lead Administrator',
-        password: bcrypt.hashSync('Srujan_D', adminSalt),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      }
-    ],
-    employees: [
-      {
-        _id: '66465f2420ef1a1b2c3d4e5e',
-        id: '66465f2420ef1a1b2c3d4e5e',
-        employeeId: 'SOL202512',
-        email: 'employee@solvency.us',
-        firstName: 'SAI SRUJAN',
-        lastName: 'DANDYALA',
-        phone: '5714544710',
-        idNumber: 'T475632',
-        designation: 'SAP PROGRAMMER',
-        currentAddress: 'Plano, Texas, USA',
-        role: 'employee',
-        status: 'Active',
-        profileUpdated: true,
-        password: bcrypt.hashSync('Employee123!', empSalt),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      },
-      {
-        _id: '66465f2420ef1a1b2c3d4e61',
-        id: '66465f2420ef1a1b2c3d4e61',
-        employeeId: 'SOL202513',
-        email: 'dsaisrujan@gmail.com',
-        firstName: 'SAI SRUJAN',
-        lastName: 'DANDYALA',
-        phone: '5714544710',
-        idNumber: 'T475632',
-        designation: 'SAP PROGRAMMER',
-        currentAddress: 'Plano, Texas, USA',
-        role: 'employee',
-        status: 'Active',
-        profileUpdated: true,
-        password: bcrypt.hashSync('SOL202512', empSalt),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      }
-    ],
-    timesheets: [
-      {
-        _id: '66465f2420ef1a1b2c3d4e70',
-        employeeId: 'SOL202512',
-        date: new Date(new Date().setDate(new Date().getDate() - 3)).toISOString(),
-        workingHours: 8,
-        fileName: '',
-        fileUrl: '',
-        fileType: '',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      },
-      {
-        _id: '66465f2420ef1a1b2c3d4e71',
-        employeeId: 'SOL202512',
-        date: new Date(new Date().setDate(new Date().getDate() - 2)).toISOString(),
-        workingHours: 8,
-        fileName: '',
-        fileUrl: '',
-        fileType: '',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      },
-      {
-        _id: '66465f2420ef1a1b2c3d4e72',
-        employeeId: 'SOL202512',
-        date: new Date(new Date().setDate(new Date().getDate() - 1)).toISOString(),
-        workingHours: 8,
-        fileName: '',
-        fileUrl: '',
-        fileType: '',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      }
-    ],
-    holidays: [
-      {
-        _id: '66465f2420ef1a1b2c3d4e80',
-        date: new Date('2026-01-01T00:00:00.000Z').toISOString(),
-        description: "New Year's Day"
-      },
-      {
-        _id: '66465f2420ef1a1b2c3d4e81',
-        date: new Date('2026-07-04T00:00:00.000Z').toISOString(),
-        description: 'Independence Day'
-      },
-      {
-        _id: '66465f2420ef1a1b2c3d4e82',
-        date: new Date('2026-11-26T00:00:00.000Z').toISOString(),
-        description: 'Thanksgiving Day'
-      },
-      {
-        _id: '66465f2420ef1a1b2c3d4e83',
-        date: new Date('2026-12-25T00:00:00.000Z').toISOString(),
-        description: 'Christmas Day'
-      }
-    ],
-    jobpostings: [
-      {
-        _id: '66465f2420ef1a1b2c3d4e90',
-        title: 'Senior Full Stack Developer',
-        department: 'Software Engineering',
-        location: 'Dallas, TX / Remote',
-        employmentType: 'Full-time',
-        description: 'Design and build modern web applications using React, Node.js, and cloud native architectures.',
-        requirements: ['3+ years with React and Node.js', 'Experience with REST & Microservices', 'Strong TypeScript skills'],
-        isActive: true,
-        createdBy: '66465f2420ef1a1b2c3d4e5f',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      },
-      {
-        _id: '66465f2420ef1a1b2c3d4e91',
-        title: 'SAP Technical Consultant',
-        department: 'Enterprise Solutions',
-        location: 'Plano, TX / Hybrid',
-        employmentType: 'Full-time',
-        description: 'Deliver enterprise SAP solutions, customization, and system integration for multinational clients.',
-        requirements: ['SAP ABAP/HANA experience', 'Fiori/UI5 knowledge is a plus', 'Strong problem solving ability'],
-        isActive: true,
-        createdBy: '66465f2420ef1a1b2c3d4e5f',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      },
-      {
-        _id: '66465f2420ef1a1b2c3d4e92',
-        title: 'Cloud & DevOps Engineer',
-        department: 'Infrastructure',
-        location: 'Remote',
-        employmentType: 'Contract',
-        description: 'Build CI/CD pipelines, containerized environments, and manage cloud deployments with high availability.',
-        requirements: ['Docker, Kubernetes, AWS/GCP', 'Terraform infrastructure as code', 'Monitoring & logging setups'],
-        isActive: true,
-        createdBy: '66465f2420ef1a1b2c3d4e5f',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      }
-    ],
+    admins,
+    employees,
+    timesheets: [],
+    holidays: [],
+    jobpostings: [],
     jobapplications: [],
     messages: [],
     monthlyworkinghours: [],
@@ -253,11 +145,11 @@ function getInitialData() {
         id: 'default',
         saveReportsToDatabase: true,
         sendReportsViaEmail: true,
-        timesheetEmailFrom: 'timesheets@solvency.us',
-        timesheetEmailTo: 'timesheets@solvency.us',
-        timesheetEmailCc: '',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
+        timesheetEmailFrom: process.env.TIMESHEET_EMAIL_FROM || 'timesheets@solvency.us',
+        timesheetEmailTo: process.env.TIMESHEET_EMAIL_TO || 'timesheets@solvency.us',
+        timesheetEmailCc: process.env.TIMESHEET_EMAIL_CC || '',
+        createdAt: nowIso,
+        updatedAt: nowIso
       }
     ]
   };
@@ -275,7 +167,7 @@ function loadDb() {
       memoryData = JSON.parse(raw);
       return memoryData;
     } catch (e) {
-      console.warn('Could not parse db.json, re-initializing with seeds:', e.message);
+      console.warn('Could not parse db.json, re-initializing:', e.message);
     }
   }
 
@@ -297,68 +189,60 @@ function saveDbSync() {
   fs.writeFileSync(DB_FILE, JSON.stringify(memoryData, null, 2), 'utf8');
 }
 
-// Wrap raw doc into model instance
 function wrapDoc(rawDoc, collectionName) {
   if (!rawDoc) return null;
   const doc = { ...rawDoc };
   if (!doc._id) doc._id = doc.id || newId();
   if (!doc.id) doc.id = doc._id;
 
-  doc.toObject = function() {
-    return clone(rawDoc);
-  };
-
-  doc.comparePassword = async function(candidate) {
-    const cand = String(candidate || '').trim();
-    if (!cand) return false;
-    
-    // Check direct equality
-    if (cand === String(this.password || '').trim()) return true;
-
-    // Built-in fixed passwords for demo accounts
-    const email = String(this.email || '').toLowerCase().trim();
-    const empId = String(this.employeeId || '').toUpperCase().trim();
-
-    if (email === 'admin@solvency.us' || email === 'dsaisrujan@outlook.com') {
-      if (['admin123!', 'srujan_d', 'admin', 'password'].includes(cand.toLowerCase())) {
-        return true;
-      }
+  Object.defineProperty(doc, 'toObject', {
+    enumerable: false,
+    value: function () {
+      return clone(rawDoc);
     }
+  });
 
-    if (email === 'employee@solvency.us' || email === 'dsaisrujan@gmail.com' || empId === 'SOL202512' || empId === 'SOL202513') {
-      if (['employee123!', 'sol202512', 'employee', 'password'].includes(cand.toLowerCase())) {
-        return true;
-      }
-    }
-
-    // Bcrypt compare
-    if (this.password && this.password.startsWith('$2')) {
+  Object.defineProperty(doc, 'comparePassword', {
+    enumerable: false,
+    value: async function (candidate) {
+      const cand = String(candidate || '');
+      if (!cand || !this.password) return false;
       try {
-        if (await bcrypt.compare(candidate, this.password)) return true;
-      } catch {}
+        return await bcrypt.compare(cand, this.password);
+      } catch {
+        return false;
+      }
     }
+  });
 
-    return false;
-  };
-
-  doc.save = async function() {
-    const db = loadDb();
-    const list = db[collectionName];
-    const idx = list.findIndex(item => (item._id === doc._id || item.id === doc.id));
-    this.updatedAt = new Date().toISOString();
-    if (idx >= 0) {
-      list[idx] = { ...this };
-    } else {
-      list.push({ ...this });
+  Object.defineProperty(doc, 'save', {
+    enumerable: false,
+    value: async function () {
+      const db = loadDb();
+      const list = db[collectionName];
+      if ((collectionName === 'admins' || collectionName === 'employees') && this.password && !String(this.password).startsWith('$2')) {
+        const salt = await bcrypt.genSalt(10);
+        this.password = await bcrypt.hash(String(this.password), salt);
+      }
+      const idx = list.findIndex(item => (item._id === doc._id || item.id === doc.id));
+      this.updatedAt = new Date().toISOString();
+      const plain = {};
+      for (const k of Object.keys(this)) {
+        if (typeof this[k] !== 'function') plain[k] = this[k];
+      }
+      if (idx >= 0) {
+        list[idx] = plain;
+      } else {
+        list.push(plain);
+      }
+      saveDb();
+      return this;
     }
-    saveDb();
-    return this;
-  };
+  });
 
   return doc;
 }
 
-// Query builder
 class LocalQuery {
   constructor(collectionName, query) {
     this.collectionName = collectionName;
@@ -394,7 +278,6 @@ class LocalQuery {
     const list = db[this.collectionName] || [];
     let matched = list.filter(item => matchDoc(item, this.query));
 
-    // Sort
     if (this._sort) {
       const [field, dir] = Object.entries(this._sort)[0] || [];
       if (field) {
@@ -416,7 +299,6 @@ class LocalQuery {
       matched = matched.slice(0, this._limit);
     }
 
-    // Populate
     if (this._populateFields.length > 0) {
       matched = matched.map(doc => {
         const cloned = clone(doc);
@@ -453,7 +335,7 @@ class SingleDocQuery {
     return this;
   }
 
-  populate(field, fields) {
+  populate() {
     return this;
   }
 
@@ -468,7 +350,6 @@ class SingleDocQuery {
   }
 }
 
-// Model constructor
 function createModel(name, collectionKey) {
   return {
     name,
@@ -519,10 +400,20 @@ function createModel(name, collectionKey) {
       return wrapDoc(removed, collectionKey);
     },
 
+    async deleteMany(query = {}) {
+      const db = loadDb();
+      const list = db[collectionKey] || [];
+      const before = list.length;
+      db[collectionKey] = list.filter(it => !matchDoc(it, query));
+      const deletedCount = before - db[collectionKey].length;
+      if (deletedCount > 0) saveDb();
+      return { deletedCount };
+    },
+
     async create(data) {
       const db = loadDb();
       const list = db[collectionKey] || [];
-      const _id = newId();
+      const _id = data.id || data._id || newId();
       let password = data.password;
       if (password && !password.startsWith('$2')) {
         const salt = bcrypt.genSaltSync(10);
@@ -584,7 +475,7 @@ const models = {
 module.exports = {
   init: () => {
     loadDb();
-    console.log('✓ Local JSON database initialized at server/data/db.json (MongoDB removed)');
+    console.log('✓ Local JSON database initialized at server/data/db.json');
   },
   getModel: (modelName) => {
     if (!models[modelName]) {

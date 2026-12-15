@@ -2,7 +2,7 @@ const Admin = require('../models/Admin');
 const Employee = require('../models/Employee');
 const TimesheetEntry = require('../models/TimesheetEntry');
 const { resolveFileUrl } = require('../config/supabaseStorage');
-const { getMonthRangeUtc } = require('../utils/dateUtils');
+const { getMonthRangeUtc, parseCalendarRange, buildOverlapDateFilter } = require('../utils/dateUtils');
 const { getPlatformSettings } = require('../utils/platformSettingsHelper');
 const { isEmailProviderConfigured } = require('../utils/emailService');
 
@@ -63,7 +63,10 @@ exports.getDashboardStats = async (req, res) => {
       }
 
       // Leaderboard mapping
-      const empKey = entry.employeeId ? (entry.employeeId.firstName ? `${entry.employeeId.firstName} ${entry.employeeId.lastName}`.trim() : entry.employeeId.employeeId) : 'Unknown';
+      const fullName = entry.employeeId
+        ? [entry.employeeId.firstName, entry.employeeId.lastName].filter(Boolean).join(' ').trim() || entry.employeeId.employeeId
+        : 'Unknown';
+      const empKey = fullName || 'Unknown';
       
       employeeMap[empKey] = (employeeMap[empKey] || 0) + entry.workingHours;
     });
@@ -93,19 +96,31 @@ exports.getDashboardStats = async (req, res) => {
 
 exports.getReports = async (req, res) => {
   try {
-    const { employeeId, month, year } = req.query;
+    const { employeeId, month, year, fromDate, toDate } = req.query;
     if (!employeeId) return res.status(400).json({ message: 'Employee ID is required' });
-
-    const m = parseInt(month) || new Date().getUTCMonth() + 1;
-    const y = parseInt(year) || new Date().getUTCFullYear();
-    const { startDate, endDate } = getMonthRangeUtc(y, m);
 
     const employee = await Employee.findOne({ employeeId }).select('-password');
     if (!employee) return res.status(404).json({ message: 'Employee not found' });
 
+    let startDate;
+    let endDate;
+    let meta = {};
+
+    if (fromDate) {
+      const range = parseCalendarRange(fromDate, toDate || fromDate);
+      startDate = range.rangeStartUtc;
+      endDate = range.rangeEndUtc;
+      meta = { fromDate: range.from.isoDate, toDate: range.to.isoDate, dayCount: range.dayCount };
+    } else {
+      const m = parseInt(month) || new Date().getUTCMonth() + 1;
+      const y = parseInt(year) || new Date().getUTCFullYear();
+      ({ startDate, endDate } = getMonthRangeUtc(y, m));
+      meta = { month: m, year: y };
+    }
+
     const entries = await TimesheetEntry.find({
       employeeId,
-      date: { $gte: startDate, $lte: endDate }
+      ...buildOverlapDateFilter(startDate, endDate)
     }).sort({ date: 1 });
 
     const resolvedEntries = await Promise.all(
@@ -118,11 +133,22 @@ exports.getReports = async (req, res) => {
       })
     );
 
-    const totalHours = resolvedEntries.reduce((sum, e) => sum + e.workingHours, 0);
-    const daysWorked = resolvedEntries.filter(e => e.workingHours > 0).length;
+    const totalHours = resolvedEntries.reduce((sum, e) => sum + (Number(e.workingHours) || 0), 0);
+    const daysWorked = resolvedEntries.filter(e => (Number(e.workingHours) || 0) > 0).length;
+    const rangeReportsCount = resolvedEntries.filter(e => Boolean(e.endDate)).length;
 
-    res.json({ employee, entries: resolvedEntries, totalHours, daysWorked, month: m, year: y });
+    res.json({
+      employee,
+      entries: resolvedEntries,
+      totalHours,
+      daysWorked,
+      rangeReportsCount,
+      ...meta
+    });
   } catch (error) {
+    if (error.statusCode === 400) {
+      return res.status(400).json({ message: error.message });
+    }
     res.status(500).json({ message: 'Server error' });
   }
 };

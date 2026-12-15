@@ -20,12 +20,16 @@ exports.getPublicJobs = async (req, res) => {
 exports.submitApplication = async (req, res) => {
   let storedResumeUrl = '';
   try {
-    const { 
-      jobId, firstName, lastName, email, phone, coverLetter, 
+    const {
+      jobId, firstName, lastName, email, phone, coverLetter,
       title, address, city, state, postalCode,
-      experienceData, educationData, isOver18, authorizedToWork, sponsorshipRequired 
+      experienceData, educationData, isOver18, authorizedToWork, sponsorshipRequired
     } = req.body;
-    
+
+    if (!jobId || !firstName || !lastName || !email || !phone) {
+      return res.status(400).json({ message: 'Job ID, name, email, and phone are required' });
+    }
+
     if (!req.file) {
       return res.status(400).json({ message: 'Resume file is required' });
     }
@@ -33,6 +37,15 @@ exports.submitApplication = async (req, res) => {
     const job = await JobPosting.findById(jobId);
     if (!job || !job.isActive) {
       return res.status(400).json({ message: 'Job posting is no longer available' });
+    }
+
+    let parsedExperience = [];
+    let parsedEducation = [];
+    try {
+      parsedExperience = experienceData ? JSON.parse(experienceData) : [];
+      parsedEducation = educationData ? JSON.parse(educationData) : [];
+    } catch {
+      return res.status(400).json({ message: 'Invalid experience or education format' });
     }
 
     storedResumeUrl = await uploadToStorage(req.file, 'applications');
@@ -50,11 +63,12 @@ exports.submitApplication = async (req, res) => {
       postalCode,
       resumeUrl: storedResumeUrl,
       coverLetter,
-      experience: experienceData ? JSON.parse(experienceData) : [],
-      education: educationData ? JSON.parse(educationData) : [],
-      isOver18: isOver18 === 'true',
-      authorizedToWork: authorizedToWork === 'true',
-      sponsorshipRequired: sponsorshipRequired === 'true'
+      experience: parsedExperience,
+      education: parsedEducation,
+      isOver18: isOver18 === 'true' || isOver18 === true,
+      authorizedToWork: authorizedToWork === 'true' || authorizedToWork === true,
+      sponsorshipRequired: sponsorshipRequired === 'true' || sponsorshipRequired === true,
+      status: 'Pending'
     });
 
     res.status(201).json({ message: 'Application submitted successfully', application });
@@ -92,17 +106,26 @@ exports.adminGetJobs = async (req, res) => {
 exports.adminCreateJob = async (req, res) => {
   try {
     const { title, department, location, employmentType, description, requirements } = req.body;
-    
+
+    if (!title?.trim() || !department?.trim() || !location?.trim() || !description?.trim()) {
+      return res.status(400).json({ message: 'Title, department, location, and description are required' });
+    }
+
+    const normalizedRequirements = Array.isArray(requirements)
+      ? requirements.filter(Boolean)
+      : String(requirements || '').split('\n').map(r => r.trim()).filter(Boolean);
+
     const job = await JobPosting.create({
-      title,
-      department,
-      location,
-      employmentType,
-      description,
-      requirements: requirements || [],
+      title: title.trim(),
+      department: department.trim(),
+      location: location.trim(),
+      employmentType: employmentType || 'Full-time',
+      description: description.trim(),
+      requirements: normalizedRequirements,
+      isActive: true,
       createdBy: req.user.id
     });
-    
+
     res.status(201).json(job);
   } catch (error) {
     console.error('Error creating job posting:', error);
@@ -151,6 +174,10 @@ exports.adminGetApplications = async (req, res) => {
 exports.adminUpdateApplicationStatus = async (req, res) => {
   try {
     const { status } = req.body;
+    const allowedStatuses = ['Pending', 'Reviewed', 'Interview', 'Rejected', 'Hired'];
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({ message: 'Invalid application status' });
+    }
     const application = await JobApplication.findByIdAndUpdate(
       req.params.id, 
       { status }, 

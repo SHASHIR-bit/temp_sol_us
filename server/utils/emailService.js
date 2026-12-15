@@ -1,4 +1,22 @@
+const fs = require('fs');
+const path = require('path');
 const nodemailer = require('nodemailer');
+
+const LOGO_ASSET_PATH = path.join(__dirname, '..', 'assets', 'solvency-logo-light.png');
+const LOGO_CID = 'solvency-logo';
+
+let cachedLogoBuffer = null;
+function getLogoBuffer() {
+  if (cachedLogoBuffer) return cachedLogoBuffer;
+  try {
+    if (fs.existsSync(LOGO_ASSET_PATH)) {
+      cachedLogoBuffer = fs.readFileSync(LOGO_ASSET_PATH);
+    }
+  } catch (err) {
+    console.warn('Could not load Solvency email logo asset:', err.message);
+  }
+  return cachedLogoBuffer;
+}
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -50,14 +68,28 @@ function isEmailProviderConfigured() {
   return Boolean(process.env.RESEND_API_KEY || process.env.BREVO_API_KEY || isSmtpConfigured());
 }
 
+function buildEmailHeader(subtitle) {
+  return `
+    <div style="background:linear-gradient(135deg, #021B40 0%, #003366 100%); color:#ffffff; padding:22px 24px; border-bottom:3px solid #F7931E;">
+      <table role="presentation" style="width:100%; border-collapse:collapse;">
+        <tr>
+          <td style="width:46px; vertical-align:middle;">
+            <img src="{{LOGO_SRC}}" alt="Solvency Inc." width="38" height="38" style="display:block; width:38px; height:38px; object-fit:contain; border:0; background:transparent;" />
+          </td>
+          <td style="vertical-align:middle; padding-left:10px;">
+            <div style="font-size:18px; font-weight:700; letter-spacing:0.2px; color:#ffffff;">Solvency Inc.</div>
+            <div style="font-size:13px; color:#cbd5e1; margin-top:2px;">${subtitle}</div>
+          </td>
+        </tr>
+      </table>
+    </div>`;
+}
+
 // Standard, fixed HTML & plain-text email template (only dynamic field values change)
 const STANDARD_HTML_TEMPLATE = `
 <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background:#f8fafc; padding:24px; color:#111827;">
-  <div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #e5e7eb; border-radius:8px; overflow:hidden;">
-    <div style="background:#003366; color:#ffffff; padding:18px 24px; border-bottom:3px solid #F7931E;">
-      <div style="font-size:16px; font-weight:700; letter-spacing:0.2px;">Solvency Inc.</div>
-      <div style="font-size:13px; color:#cbd5e1; margin-top:2px;">Timesheet Report Notification</div>
-    </div>
+  <div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #e5e7eb; border-radius:10px; overflow:hidden; box-shadow:0 4px 16px rgba(15,23,42,0.05);">
+    ${buildEmailHeader('Timesheet Report Notification')}
 
     <div style="padding:24px;">
       <table style="width:100%; border-collapse:collapse; font-size:14px;">
@@ -133,8 +165,16 @@ function resolvePortalBaseUrl(req) {
   return isPortalSubpath ? `${cleanOrigin}/portal` : cleanOrigin;
 }
 
+function resolvePublicLogoUrl() {
+  const candidate = process.env.PUBLIC_APP_URL || process.env.CLIENT_URL?.split(',')[0]?.trim() || '';
+  if (candidate && candidate.startsWith('https://') && !candidate.includes('localhost')) {
+    return `${candidate.replace(/\/portal\/?$/, '').replace(/\/$/, '')}/brand/solvency-logo-light.png`;
+  }
+  return 'https://solvency.us/img/logos/logo-white.png';
+}
+
 function renderStandardTemplate(fields) {
-  const html = renderTemplate(STANDARD_HTML_TEMPLATE, fields);
+  const html = renderTemplate(STANDARD_HTML_TEMPLATE, { ...fields, LOGO_SRC: `cid:${LOGO_CID}` });
 
   const text = [
     'SOLVENCY INC. — TIMESHEET REPORT NOTIFICATION',
@@ -169,9 +209,26 @@ async function sendEmail({ from, to, cc, replyTo, subject, html, text, attachmen
     throw new Error('At least one recipient (To) email address is required');
   }
 
+  const logoBuf = getLogoBuffer();
+  const usesCidLogo = Boolean(logoBuf && html && html.includes(`cid:${LOGO_CID}`));
+
   // 1. Resend HTTPS API (Port 443)
   if (process.env.RESEND_API_KEY) {
     const senderFormatted = fromAddr.includes('<') ? fromAddr : `Solvency Timesheets <${fromAddr}>`;
+    const resendAttachments = [
+      ...attachments.map((att) => ({
+        filename: att.filename,
+        content: Buffer.isBuffer(att.content) ? att.content.toString('base64') : att.content
+      })),
+      ...(usesCidLogo
+        ? [{
+            filename: 'solvency-logo.png',
+            content: logoBuf.toString('base64'),
+            content_id: LOGO_CID
+          }]
+        : [])
+    ];
+
     const payload = {
       from: senderFormatted,
       to: toList,
@@ -180,12 +237,7 @@ async function sendEmail({ from, to, cc, replyTo, subject, html, text, attachmen
       html,
       text,
       ...(replyTo && { reply_to: replyTo }),
-      ...(attachments.length > 0 && {
-        attachments: attachments.map((att) => ({
-          filename: att.filename,
-          content: Buffer.isBuffer(att.content) ? att.content.toString('base64') : att.content
-        }))
-      })
+      ...(resendAttachments.length > 0 && { attachments: resendAttachments })
     };
 
     const res = await fetch('https://api.resend.com/emails', {
@@ -206,12 +258,15 @@ async function sendEmail({ from, to, cc, replyTo, subject, html, text, attachmen
   // 2. Brevo HTTPS API (Port 443)
   if (process.env.BREVO_API_KEY) {
     const sender = parseAddress(fromAddr);
+    const brevoHtml = usesCidLogo
+      ? html.replace(new RegExp(`cid:${LOGO_CID}`, 'g'), resolvePublicLogoUrl())
+      : html;
     const payload = {
       sender,
       to: toList.map((email) => parseAddress(email, 'Solvency Admin')),
       ...(ccList.length > 0 && { cc: ccList.map((email) => parseAddress(email, 'Solvency Team')) }),
       subject,
-      htmlContent: html,
+      htmlContent: brevoHtml,
       textContent: text,
       ...(replyTo && { replyTo: parseAddress(replyTo, replyTo) }),
       ...(attachments.length > 0 && {
@@ -251,6 +306,22 @@ async function sendEmail({ from, to, cc, replyTo, subject, html, text, attachmen
       }
     });
 
+    const smtpAttachments = [
+      ...attachments.map((att) => ({
+        filename: att.filename,
+        content: att.content,
+        contentType: att.contentType
+      })),
+      ...(usesCidLogo
+        ? [{
+            filename: 'solvency-logo.png',
+            content: logoBuf,
+            cid: LOGO_CID,
+            contentType: 'image/png'
+          }]
+        : [])
+    ];
+
     const info = await transporter.sendMail({
       from: fromAddr.includes('<') ? fromAddr : `"Solvency Timesheets" <${fromAddr}>`,
       to: toList,
@@ -259,11 +330,7 @@ async function sendEmail({ from, to, cc, replyTo, subject, html, text, attachmen
       subject,
       text,
       html,
-      attachments: attachments.map((att) => ({
-        filename: att.filename,
-        content: att.content,
-        contentType: att.contentType
-      }))
+      attachments: smtpAttachments
     });
 
     return { sent: true, provider: 'smtp', id: info.messageId };
@@ -281,6 +348,7 @@ async function sendTimesheetReportEmail({
   entry,
   file,
   calendarDate,
+  reportTitle,
   fromEmail: overrideFrom,
   toEmail: overrideTo,
   ccEmail: overrideCc
@@ -295,7 +363,11 @@ async function sendTimesheetReportEmail({
   const designation = employee?.designation || 'N/A';
   const phone = employee?.phone || 'N/A';
   const workingHours = entry?.workingHours ?? 0;
-  const dateLabel = String(calendarDate || entry?.date || '').slice(0, 10) || 'N/A';
+  const rawDateLabel = calendarDate
+    ? String(calendarDate).trim()
+    : (String(entry?.date || '').slice(0, 10) || 'N/A');
+  const titleText = String(reportTitle || entry?.reportTitle || '').trim();
+  const dateLabel = titleText ? `${rawDateLabel} — ${titleText}` : rawDateLabel;
   const fileName = file?.originalname || entry?.fileName || 'attachment';
   const fileSize = formatFileSize(file?.size || file?.buffer?.length || 0);
 
@@ -349,11 +421,8 @@ async function sendTimesheetReportEmail({
 
 const EMPLOYEE_CREDENTIALS_HTML_TEMPLATE = `
 <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background:#f8fafc; padding:24px; color:#111827;">
-  <div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #e5e7eb; border-radius:8px; overflow:hidden;">
-    <div style="background:#003366; color:#ffffff; padding:18px 24px; border-bottom:3px solid #F7931E;">
-      <div style="font-size:16px; font-weight:700; letter-spacing:0.2px;">Solvency Inc.</div>
-      <div style="font-size:13px; color:#cbd5e1; margin-top:2px;">{{HEADER_SUBTITLE}}</div>
-    </div>
+  <div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #e5e7eb; border-radius:10px; overflow:hidden; box-shadow:0 4px 16px rgba(15,23,42,0.05);">
+    ${buildEmailHeader('{{HEADER_SUBTITLE}}')}
 
     <div style="padding:24px;">
       <p style="margin:0 0 16px; font-size:14px; line-height:1.5; color:#1f2937;">
@@ -426,6 +495,37 @@ const EMPLOYEE_CREDENTIALS_HTML_TEMPLATE = `
   </div>
 </div>`.trim();
 
+const PASSWORD_RESET_HTML_TEMPLATE = `
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background:#f8fafc; padding:24px; color:#111827;">
+  <div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #e5e7eb; border-radius:10px; overflow:hidden; box-shadow:0 4px 16px rgba(15,23,42,0.05);">
+    ${buildEmailHeader('Portal Password Reset')}
+
+    <div style="padding:24px;">
+      <p style="margin:0 0 14px; font-size:14px; line-height:1.6; color:#1f2937;">
+        We received a request to reset your Solvency Portal password ({{ACCOUNT_ROLE}} account: <strong>{{USER_EMAIL}}</strong>).
+      </p>
+      <p style="margin:0 0 22px; font-size:14px; line-height:1.6; color:#4b5563;">
+        Click the button below to choose a new password. This reset link will expire in <strong>30 minutes</strong>.
+      </p>
+
+      <div style="margin-bottom:22px;">
+        <a href="{{RESET_URL}}" style="display:inline-block; background:#003366; color:#ffffff; text-decoration:none; font-size:14px; font-weight:600; padding:12px 22px; border-radius:8px;">
+          Reset Password
+        </a>
+      </div>
+
+      <p style="margin:0 0 12px; font-size:12px; color:#6b7280; word-break:break-all;">
+        Or copy and paste this link into your browser:<br />
+        <a href="{{RESET_URL}}" style="color:#003366;">{{RESET_URL}}</a>
+      </p>
+
+      <p style="margin:16px 0 0; font-size:12px; color:#6b7280; line-height:1.5; border-top:1px solid #e5e7eb; padding-top:14px;">
+        If you did not request this password reset, you can safely ignore this email.
+      </p>
+    </div>
+  </div>
+</div>`.trim();
+
 async function sendEmployeeCredentialsEmail({
   employeeId,
   email,
@@ -446,6 +546,7 @@ async function sendEmployeeCredentialsEmail({
     : 'Your Solvency Employee Portal account has been created. Use the temporary credentials below to sign in and set your permanent password.';
 
   const fields = {
+    LOGO_SRC: `cid:${LOGO_CID}`,
     HEADER_SUBTITLE: headerSubtitle,
     INTRO_TEXT: introText,
     LOGIN_URL: loginUrl,
@@ -498,10 +599,44 @@ async function sendEmployeeCredentialsEmail({
   }
 }
 
+async function sendPasswordResetEmail({ email, role, resetUrl, fromEmail: overrideFrom }) {
+  const rawFrom = overrideFrom || process.env.TIMESHEET_EMAIL_FROM || process.env.EMAIL_USER || 'timesheets@solvency.us';
+  const fromAddr = rawFrom.includes('<') ? rawFrom : `Solvency Portal <${rawFrom}>`;
+  const accountRole = role === 'admin' ? 'Admin' : 'Employee';
+
+  const html = renderTemplate(PASSWORD_RESET_HTML_TEMPLATE, {
+    LOGO_SRC: `cid:${LOGO_CID}`,
+    ACCOUNT_ROLE: accountRole,
+    USER_EMAIL: email,
+    RESET_URL: resetUrl
+  });
+
+  const text = [
+    'SOLVENCY INC. — PORTAL PASSWORD RESET',
+    '---------------------------------------------',
+    `Account Type: ${accountRole}`,
+    `Email:        ${email}`,
+    '',
+    'Reset your Solvency Portal password (valid for 30 minutes):',
+    resetUrl,
+    '',
+    'If you did not request this password reset, please ignore this email.'
+  ].join('\n');
+
+  return sendEmail({
+    from: fromAddr,
+    to: email,
+    subject: 'Reset Your Solvency Portal Password',
+    html,
+    text
+  });
+}
+
 module.exports = {
   sendEmail,
   sendTimesheetReportEmail,
   sendEmployeeCredentialsEmail,
+  sendPasswordResetEmail,
   resolvePortalBaseUrl,
   isEmailProviderConfigured,
   splitEmailList
