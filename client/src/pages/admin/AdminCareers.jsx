@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { careersAPI } from '../../services/api';
 import { toast } from 'react-toastify';
-import { HiOutlineBriefcase, HiOutlineDocumentText, HiOutlineCheckCircle, HiOutlineXCircle } from 'react-icons/hi';
+import { HiOutlineBriefcase, HiOutlineDocumentText } from 'react-icons/hi';
 
 const API_ORIGIN = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '' : 'http://localhost:5000/api')).replace(/\/api\/?$/, '');
 const resolveFileHref = (url) => {
@@ -10,17 +10,43 @@ const resolveFileHref = (url) => {
   return `${API_ORIGIN}${url.startsWith('/') ? '' : '/'}${url}`;
 };
 
+const toLocalDateInput = (value = new Date()) => {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const formatPostedDate = (iso) => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+};
+
+const createEmptyJobForm = () => ({
+  title: '',
+  department: '',
+  location: '',
+  employmentType: 'Full-time',
+  postedDate: toLocalDateInput(),
+  description: '',
+  requirements: ''
+});
+
 export default function AdminCareers() {
   const [activeTab, setActiveTab] = useState('postings'); // postings | applications
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
-  
-  // Job Form State
+
+  // Job Form State (supports creating and editing with manual posting date)
   const [showJobModal, setShowJobModal] = useState(false);
-  const [jobForm, setJobForm] = useState({
-    title: '', department: '', location: '', employmentType: 'Full-time', description: '', requirements: ''
-  });
+  const [editingJobId, setEditingJobId] = useState(null);
+  const [initialPostedDate, setInitialPostedDate] = useState('');
+  const [jobForm, setJobForm] = useState(createEmptyJobForm);
 
   // App Details Modal
   const [selectedApp, setSelectedApp] = useState(null);
@@ -54,17 +80,67 @@ export default function AdminCareers() {
     else loadApplications();
   }, [activeTab]);
 
-  const handleCreateJob = async (e) => {
+  const openCreateModal = () => {
+    setEditingJobId(null);
+    setInitialPostedDate('');
+    setJobForm(createEmptyJobForm());
+    setShowJobModal(true);
+  };
+
+  const openEditModal = (job) => {
+    const existingDate = toLocalDateInput(job.createdAt);
+    setEditingJobId(job._id);
+    setInitialPostedDate(existingDate);
+    setJobForm({
+      title: job.title || '',
+      department: job.department || '',
+      location: job.location || '',
+      employmentType: job.employmentType || 'Full-time',
+      postedDate: existingDate || toLocalDateInput(),
+      description: job.description || '',
+      requirements: Array.isArray(job.requirements) ? job.requirements.join('\n') : String(job.requirements || '')
+    });
+    setShowJobModal(true);
+  };
+
+  const closeJobModal = () => {
+    setShowJobModal(false);
+    setEditingJobId(null);
+    setInitialPostedDate('');
+    setJobForm(createEmptyJobForm());
+  };
+
+  const handleSaveJob = async (e) => {
     e.preventDefault();
     try {
-      const requirementsArr = jobForm.requirements.split('\n').filter(r => r.trim());
-      await careersAPI.adminCreateJob({ ...jobForm, requirements: requirementsArr });
-      toast.success('Job posting created successfully!');
-      setShowJobModal(false);
-      setJobForm({ title: '', department: '', location: '', employmentType: 'Full-time', description: '', requirements: '' });
+      const requirementsArr = jobForm.requirements.split('\n').filter((r) => r.trim());
+      const payload = {
+        title: jobForm.title,
+        department: jobForm.department,
+        location: jobForm.location,
+        employmentType: jobForm.employmentType,
+        description: jobForm.description,
+        requirements: requirementsArr
+      };
+
+      if (!editingJobId) {
+        if (jobForm.postedDate) {
+          payload.postedDate = jobForm.postedDate;
+        }
+        await careersAPI.adminCreateJob(payload);
+        toast.success('Job posting created successfully!');
+      } else {
+        if (jobForm.postedDate && jobForm.postedDate !== initialPostedDate) {
+          payload.postedDate = jobForm.postedDate;
+        }
+        await careersAPI.adminUpdateJob(editingJobId, payload);
+        toast.success('Job posting updated successfully!');
+      }
+
+      closeJobModal();
       loadJobs();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to create job');
+      toast.error(err.response?.data?.message || `Failed to ${editingJobId ? 'update' : 'create'} job`);
     }
   };
 
@@ -93,7 +169,7 @@ export default function AdminCareers() {
       <div className="page-header" style={{ marginBottom: 24 }}>
         <h1 className="page-title">Careers Management</h1>
         {activeTab === 'postings' && (
-          <button className="btn btn-primary" onClick={() => setShowJobModal(true)}>+ New Posting</button>
+          <button className="btn btn-primary" onClick={openCreateModal}>+ New Posting</button>
         )}
       </div>
 
@@ -121,6 +197,7 @@ export default function AdminCareers() {
               <tr>
                 <th>Title & Dept</th>
                 <th>Location / Type</th>
+                <th>Posted Date</th>
                 <th>Status</th>
                 <th>Applications</th>
                 <th>Actions</th>
@@ -128,7 +205,7 @@ export default function AdminCareers() {
             </thead>
             <tbody>
               {jobs.length === 0 ? (
-                <tr><td colSpan="5" style={{ textAlign: 'center', padding: '40px' }}>No job postings found.</td></tr>
+                <tr><td colSpan="6" style={{ textAlign: 'center', padding: '40px' }}>No job postings found.</td></tr>
               ) : jobs.map(job => (
                 <tr key={job._id}>
                   <td>
@@ -138,6 +215,9 @@ export default function AdminCareers() {
                   <td>
                     <div>{job.location}</div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{job.employmentType}</div>
+                  </td>
+                  <td style={{ whiteSpace: 'nowrap', fontSize: 13.5, fontWeight: 500 }}>
+                    {formatPostedDate(job.createdAt)}
                   </td>
                   <td>
                     <span style={{ 
@@ -150,12 +230,20 @@ export default function AdminCareers() {
                   </td>
                   <td><strong>{job.applicationCount}</strong> candidates</td>
                   <td>
-                    <button 
-                      className={`btn btn-sm ${job.isActive ? 'btn-danger' : 'btn-success'}`}
-                      onClick={() => handleToggleJobStatus(job._id, job.isActive)}
-                    >
-                      {job.isActive ? 'Close Job' : 'Reopen'}
-                    </button>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        className="btn btn-sm btn-secondary"
+                        onClick={() => openEditModal(job)}
+                      >
+                        Edit
+                      </button>
+                      <button 
+                        className={`btn btn-sm ${job.isActive ? 'btn-danger' : 'btn-success'}`}
+                        onClick={() => handleToggleJobStatus(job._id, job.isActive)}
+                      >
+                        {job.isActive ? 'Close Job' : 'Reopen'}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -225,15 +313,15 @@ export default function AdminCareers() {
         </div>
       )}
 
-      {/* New Job Modal */}
+      {/* Create / Edit Job Modal */}
       {showJobModal && (
         <div className="modal-overlay">
           <div className="modal" style={{ maxWidth: 600 }}>
             <div className="modal-header">
-              <h2 className="modal-title">Create Job Posting</h2>
-              <button className="modal-close" onClick={() => setShowJobModal(false)}>×</button>
+              <h2 className="modal-title">{editingJobId ? 'Edit Job Posting' : 'Create Job Posting'}</h2>
+              <button className="modal-close" onClick={closeJobModal}>×</button>
             </div>
-            <form onSubmit={handleCreateJob}>
+            <form onSubmit={handleSaveJob}>
               <div className="form-grid">
                 <div className="input-group">
                   <label>Job Title</label>
@@ -257,6 +345,18 @@ export default function AdminCareers() {
                   </select>
                 </div>
                 <div className="input-group form-full">
+                  <label>Posting Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={jobForm.postedDate}
+                    onChange={e => setJobForm({...jobForm, postedDate: e.target.value})}
+                  />
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                    Enter any posting date (e.g. yesterday&apos;s date for backdated job listings).
+                  </span>
+                </div>
+                <div className="input-group form-full">
                   <label>Job Description</label>
                   <textarea required value={jobForm.description} onChange={e => setJobForm({...jobForm, description: e.target.value})} placeholder="Describe the role..." style={{ height: 120 }} />
                 </div>
@@ -266,8 +366,8 @@ export default function AdminCareers() {
                 </div>
               </div>
               <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" onClick={() => setShowJobModal(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Create Posting</button>
+                <button type="button" className="btn btn-secondary" onClick={closeJobModal}>Cancel</button>
+                <button type="submit" className="btn btn-primary">{editingJobId ? 'Save Changes' : 'Create Posting'}</button>
               </div>
             </form>
           </div>

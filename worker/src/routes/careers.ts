@@ -4,9 +4,19 @@ import { adminOnly, protect } from '../middleware/auth';
 import { mapJobApplication, mapJobPosting } from '../db/mappers';
 import { newId } from '../utils/crypto';
 import { deleteFileFromR2, resolveR2SignedUrl, uploadFileToR2 } from '../utils/r2Storage';
+import { ValidationError, resolvePostingTimestamp } from '../utils/dateUtils';
 
 const careersRoutes = new Hono<AppHonoEnv>();
 const MAX_RESUME_BYTES = 50 * 1024 * 1024;
+
+function normalizeRequirements(rawRequirements: unknown): string[] {
+  return Array.isArray(rawRequirements)
+    ? rawRequirements.map((r) => String(r).trim()).filter(Boolean)
+    : String(rawRequirements || '')
+        .split('\n')
+        .map((r) => r.trim())
+        .filter(Boolean);
+}
 
 // Public endpoints
 careersRoutes.get('/public', async (c) => {
@@ -164,6 +174,8 @@ careersRoutes.post('/jobs', protect, adminOnly, async (c) => {
       employmentType?: string;
       description?: string;
       requirements?: string[] | string;
+      postedDate?: string;
+      createdAt?: string;
     }>();
 
     const title = String(body?.title || '').trim();
@@ -176,15 +188,12 @@ careersRoutes.post('/jobs', protect, adminOnly, async (c) => {
       return c.json({ message: 'Title, department, location, and description are required' }, 400);
     }
 
-    const normalizedReqs = Array.isArray(body?.requirements)
-      ? body.requirements.map((r) => String(r).trim()).filter(Boolean)
-      : String(body?.requirements || '')
-          .split('\n')
-          .map((r) => r.trim())
-          .filter(Boolean);
+    const normalizedReqs = normalizeRequirements(body?.requirements);
+    const manualTimestamp = resolvePostingTimestamp(body?.postedDate ?? body?.createdAt);
 
     const id = newId();
     const nowIso = new Date().toISOString();
+    const createdAtIso = manualTimestamp || nowIso;
 
     await c.env.DB.prepare(
       `INSERT INTO job_postings
@@ -200,7 +209,7 @@ careersRoutes.post('/jobs', protect, adminOnly, async (c) => {
         description,
         JSON.stringify(normalizedReqs),
         c.get('user').id,
-        nowIso,
+        createdAtIso,
         nowIso
       )
       .run();
@@ -210,6 +219,9 @@ careersRoutes.post('/jobs', protect, adminOnly, async (c) => {
       .first<Record<string, unknown>>();
     return c.json(mapJobPosting(created!), 201);
   } catch (err) {
+    if (err instanceof ValidationError) {
+      return c.json({ message: err.message }, 400);
+    }
     console.error(JSON.stringify({ message: 'create job error', error: err instanceof Error ? err.message : String(err) }));
     return c.json({ message: 'Server error creating job posting' }, 500);
   }
@@ -226,6 +238,8 @@ careersRoutes.put('/jobs/:id', protect, adminOnly, async (c) => {
       description?: string;
       requirements?: string[] | string;
       isActive?: boolean;
+      postedDate?: string;
+      createdAt?: string;
     }>();
 
     const existing = await c.env.DB.prepare('SELECT * FROM job_postings WHERE id = ? LIMIT 1')
@@ -233,22 +247,21 @@ careersRoutes.put('/jobs/:id', protect, adminOnly, async (c) => {
       .first<Record<string, unknown>>();
     if (!existing) return c.json({ message: 'Job not found' }, 404);
 
-    let nextReqsJson = String(existing.requirements || '[]');
-    if (body?.requirements !== undefined) {
-      const parsed = Array.isArray(body.requirements)
-        ? body.requirements.map((r) => String(r).trim()).filter(Boolean)
-        : String(body.requirements || '')
-            .split('\n')
-            .map((r) => r.trim())
-            .filter(Boolean);
-      nextReqsJson = JSON.stringify(parsed);
-    }
+    const nextReqsJson =
+      body?.requirements !== undefined
+        ? JSON.stringify(normalizeRequirements(body.requirements))
+        : String(existing.requirements || '[]');
 
     const nowIso = new Date().toISOString();
+    const rawPostingDate = body?.postedDate !== undefined ? body.postedDate : body?.createdAt;
+    const manualTimestamp =
+      rawPostingDate !== undefined ? resolvePostingTimestamp(rawPostingDate) : null;
+    const nextCreatedAt = manualTimestamp || String(existing.created_at || nowIso);
+
     await c.env.DB.prepare(
       `UPDATE job_postings
        SET title = ?, department = ?, location = ?, employment_type = ?,
-           description = ?, requirements = ?, is_active = ?, updated_at = ?
+           description = ?, requirements = ?, is_active = ?, created_at = ?, updated_at = ?
        WHERE id = ?`
     )
       .bind(
@@ -259,6 +272,7 @@ careersRoutes.put('/jobs/:id', protect, adminOnly, async (c) => {
         body?.description !== undefined ? String(body.description).trim() : String(existing.description),
         nextReqsJson,
         typeof body?.isActive === 'boolean' ? (body.isActive ? 1 : 0) : Number(existing.is_active ?? 1),
+        nextCreatedAt,
         nowIso,
         id
       )
@@ -269,6 +283,9 @@ careersRoutes.put('/jobs/:id', protect, adminOnly, async (c) => {
       .first<Record<string, unknown>>();
     return c.json(mapJobPosting(updated!));
   } catch (err) {
+    if (err instanceof ValidationError) {
+      return c.json({ message: err.message }, 400);
+    }
     console.error(JSON.stringify({ message: 'update job error', error: err instanceof Error ? err.message : String(err) }));
     return c.json({ message: 'Server error updating job' }, 500);
   }

@@ -135,3 +135,40 @@ export function eachUtcDay(fromParsed: ParsedCalendarDate, toParsed: ParsedCalen
   }
   return days;
 }
+
+/**
+ * Resolves an optional manual posting date (YYYY-MM-DD or ISO datetime string)
+ * into a UTC ISO timestamp. Calendar dates are anchored around 12:xx UTC so all
+ * common timezones render the exact entered calendar date while preserving intra-day order.
+ */
+export function resolvePostingTimestamp(input: unknown): string | null {
+  if (input === undefined || input === null) return null;
+  const raw = String(input).trim();
+  if (!raw) return null;
+
+  const ymd = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (ymd) {
+    const year = Number(ymd[1]);
+    const month = Number(ymd[2]);
+    const day = Number(ymd[3]);
+    const now = new Date();
+    const anchored = new Date(
+      Date.UTC(year, month - 1, day, 12, now.getUTCMinutes(), now.getUTCSeconds(), now.getUTCMilliseconds())
+    );
+    if (
+      Number.isNaN(anchored.getTime()) ||
+      anchored.getUTCFullYear() !== year ||
+      anchored.getUTCMonth() !== month - 1 ||
+      anchored.getUTCDate() !== day
+    ) {
+      throw new ValidationError('Invalid posting date. Please enter a valid calendar date.');
+    }
+    return anchored.toISOString();
+  }
+
+  const normalized = normalizeUtcIso(raw);
+  if (!normalized) {
+    throw new ValidationError('Invalid posting date format.');
+  }
+  return normalized;
+}

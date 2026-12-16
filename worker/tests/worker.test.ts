@@ -247,7 +247,20 @@ describe('Solvency Cloudflare Worker Full-Stack Suite (D1 + R2 + Static Assets)'
     expect(holRangeBody.count).toBe(2);
     expect(holRangeBody.skippedWeekends).toBe(2);
 
-    // 11. Careers job creation + public apply with PDF resume stored in R2
+    // 11. Careers job creation (including manual backdated posting date & update) + public apply with PDF resume stored in R2
+    const invalidDateJobRes = await SELF.fetch('https://example.com/api/careers/jobs', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminAuth.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Invalid Date Role',
+        department: 'Data & AI',
+        location: 'Sterling, VA',
+        description: 'Should reject invalid calendar date.',
+        postedDate: '2026-02-30'
+      })
+    });
+    expect(invalidDateJobRes.status).toBe(400);
+
     const jobCreateRes = await SELF.fetch('https://example.com/api/careers/jobs', {
       method: 'POST',
       headers: { Authorization: `Bearer ${adminAuth.token}`, 'Content-Type': 'application/json' },
@@ -256,17 +269,29 @@ describe('Solvency Cloudflare Worker Full-Stack Suite (D1 + R2 + Static Assets)'
         department: 'Data & AI',
         location: 'Sterling, VA',
         description: 'Architect Snowflake pipelines.',
-        requirements: ['Snowflake', 'AWS S3']
+        requirements: ['Snowflake', 'AWS S3'],
+        postedDate: '2026-12-10'
       })
     });
     expect(jobCreateRes.status).toBe(201);
-    const job = (await jobCreateRes.json()) as { id: string };
+    const job = (await jobCreateRes.json()) as { id: string; createdAt: string };
+    expect(job.createdAt.startsWith('2026-12-10T12:')).toBe(true);
+
+    const jobBackdateRes = await SELF.fetch(`https://example.com/api/careers/jobs/${job.id}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${adminAuth.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ postedDate: '2026-12-09' })
+    });
+    expect(jobBackdateRes.status).toBe(200);
+    const backdatedJob = (await jobBackdateRes.json()) as { createdAt: string };
+    expect(backdatedJob.createdAt.startsWith('2026-12-09T12:')).toBe(true);
 
     const singleJobRes = await SELF.fetch(`https://example.com/api/careers/public/${job.id}`);
     expect(singleJobRes.status).toBe(200);
-    const singleJob = (await singleJobRes.json()) as { id: string; title: string; department: string };
+    const singleJob = (await singleJobRes.json()) as { id: string; title: string; department: string; createdAt: string };
     expect(singleJob.title).toBe('Snowflake Architect');
     expect(singleJob.department).toBe('Data & AI');
+    expect(singleJob.createdAt.startsWith('2026-12-09T12:')).toBe(true);
 
     const missingJobRes = await SELF.fetch('https://example.com/api/careers/public/nonexistent-job-id');
     expect(missingJobRes.status).toBe(404);

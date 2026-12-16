@@ -115,18 +115,59 @@ exports.adminGetJobs = async (req, res) => {
   }
 };
 
+function resolvePostingTimestamp(input) {
+  if (input === undefined || input === null) return null;
+  const raw = String(input).trim();
+  if (!raw) return null;
+
+  const ymd = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (ymd) {
+    const year = Number(ymd[1]);
+    const month = Number(ymd[2]);
+    const day = Number(ymd[3]);
+    const now = new Date();
+    const anchored = new Date(
+      Date.UTC(year, month - 1, day, 12, now.getUTCMinutes(), now.getUTCSeconds(), now.getUTCMilliseconds())
+    );
+    if (
+      Number.isNaN(anchored.getTime()) ||
+      anchored.getUTCFullYear() !== year ||
+      anchored.getUTCMonth() !== month - 1 ||
+      anchored.getUTCDate() !== day
+    ) {
+      const err = new Error('Invalid posting date. Please enter a valid calendar date.');
+      err.statusCode = 400;
+      throw err;
+    }
+    return anchored.toISOString();
+  }
+
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) {
+    const err = new Error('Invalid posting date format.');
+    err.statusCode = 400;
+    throw err;
+  }
+  return parsed.toISOString();
+}
+
+function normalizeRequirements(requirements) {
+  return Array.isArray(requirements)
+    ? requirements.map((r) => String(r).trim()).filter(Boolean)
+    : String(requirements || '').split('\n').map((r) => r.trim()).filter(Boolean);
+}
+
 // Create a new job posting
 exports.adminCreateJob = async (req, res) => {
   try {
-    const { title, department, location, employmentType, description, requirements } = req.body;
+    const { title, department, location, employmentType, description, requirements, postedDate, createdAt } = req.body;
 
     if (!title?.trim() || !department?.trim() || !location?.trim() || !description?.trim()) {
       return res.status(400).json({ message: 'Title, department, location, and description are required' });
     }
 
-    const normalizedRequirements = Array.isArray(requirements)
-      ? requirements.filter(Boolean)
-      : String(requirements || '').split('\n').map(r => r.trim()).filter(Boolean);
+    const normalizedRequirements = normalizeRequirements(requirements);
+    const manualTimestamp = resolvePostingTimestamp(postedDate !== undefined ? postedDate : createdAt);
 
     const job = await JobPosting.create({
       title: title.trim(),
@@ -136,23 +177,45 @@ exports.adminCreateJob = async (req, res) => {
       description: description.trim(),
       requirements: normalizedRequirements,
       isActive: true,
-      createdBy: req.user.id
+      createdBy: req.user.id,
+      ...(manualTimestamp ? { createdAt: manualTimestamp } : {})
     });
 
     res.status(201).json(job);
   } catch (error) {
+    if (error.statusCode === 400) {
+      return res.status(400).json({ message: error.message });
+    }
     console.error('Error creating job posting:', error);
     res.status(500).json({ message: 'Server error creating job posting' });
   }
 };
 
-// Update a job posting (e.g. mark inactive)
+// Update a job posting (e.g. edit fields, posting date, or mark inactive)
 exports.adminUpdateJob = async (req, res) => {
   try {
-    const job = await JobPosting.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const payload = { ...req.body };
+    const rawPostingDate = payload.postedDate !== undefined ? payload.postedDate : payload.createdAt;
+    if (rawPostingDate !== undefined) {
+      const manualTimestamp = resolvePostingTimestamp(rawPostingDate);
+      if (manualTimestamp) {
+        payload.createdAt = manualTimestamp;
+      } else {
+        delete payload.createdAt;
+      }
+      delete payload.postedDate;
+    }
+    if (payload.requirements !== undefined) {
+      payload.requirements = normalizeRequirements(payload.requirements);
+    }
+
+    const job = await JobPosting.findByIdAndUpdate(req.params.id, payload, { new: true });
     if (!job) return res.status(404).json({ message: 'Job not found' });
     res.json(job);
   } catch (error) {
+    if (error.statusCode === 400) {
+      return res.status(400).json({ message: error.message });
+    }
     res.status(500).json({ message: 'Server error updating job' });
   }
 };

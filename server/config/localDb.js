@@ -425,8 +425,8 @@ function createModel(name, collectionKey) {
         id: _id,
         ...data,
         password,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
+        createdAt: data.createdAt || new Date().toISOString(),
+        updatedAt: data.updatedAt || new Date().toISOString()
       };
       list.push(newDoc);
       saveDbSync();
